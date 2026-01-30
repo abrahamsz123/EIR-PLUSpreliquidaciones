@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react'
 
-export default function Login() {
+export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center relative">
       <Head title="Iniciar Sesión - EIR PLUS" />
