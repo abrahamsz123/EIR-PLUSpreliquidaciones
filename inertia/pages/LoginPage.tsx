@@ -5,7 +5,6 @@ export default function LoginPage() {
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center relative">
       <Head title="Iniciar Sesión - EIR PLUS" />
 
-      {/* Logo arriba a la izquierda */}
       <div className="absolute top-8 left-8">
         <img src="/logo.jpg" alt="Logo EIR PLUS" className="h-12 w-auto" />
       </div>

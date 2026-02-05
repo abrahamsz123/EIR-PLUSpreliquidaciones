@@ -4,7 +4,6 @@ import { Link } from '@inertiajs/react'
 export default function BusquedaViaje() {
   return (
     <div className="w-full max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200 font-sans">
-      {/* Título Centrado */}
       <div className="bg-[#1d63b8] py-4 px-6 flex items-center justify-center gap-3">
         <Search className="text-white" size={24} />
         <h2 className="text-white font-bold text-xl uppercase tracking-wide">Busqueda de Viaje</h2>
@@ -18,10 +17,13 @@ export default function BusquedaViaje() {
               <option value="" disabled selected>Seleccione un viaje...</option>
             </select>
           </div>
-          <button className="bg-[#1d63b8] text-white px-6 py-2.5 rounded-md font-bold hover:bg-blue-700 transition-colors flex items-center gap-2 shadow-sm">
+          <Link 
+            href="/dashboard/viaje/detalle" 
+            className="bg-[#1d63b8] text-white px-6 py-2.5 rounded-md font-bold hover:bg-blue-700 transition-colors flex items-center gap-2 shadow-sm"
+          >
             <Search size={18} />
             Ir al Viaje
-          </button>
+          </Link>
         </div>
 
         <div className="grid grid-cols-2 gap-8 pt-4">

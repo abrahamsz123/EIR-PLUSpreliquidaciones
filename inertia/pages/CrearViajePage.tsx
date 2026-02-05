@@ -7,7 +7,6 @@ export default function CrearViajePage() {
     <AuthenticatedLayout>
       <Head title="EIR PLUS - Nuevo Viaje" />
       
-      {/* Animación suave para que se vea moderno */}
       <div className="animate-in fade-in duration-500">
         <CrearViaje />
       </div>

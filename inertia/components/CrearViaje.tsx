@@ -1,21 +1,19 @@
 import { useState } from 'react'
 import { Anchor, FileText, Plus } from 'lucide-react'
+import { Link } from '@inertiajs/react'
 import ModalCrearBuque from './CrearBuque'
 
 export default function CrearViaje() {
-  // Estado para controlar si el modal está abierto o cerrado
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   return (
     <div className="w-full max-w-5xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200 font-sans">
-      {/* Título Centrado con Icono */}
       <div className="bg-[#1d63b8] py-4 px-6 flex items-center justify-center gap-3">
         <Anchor className="text-white" size={24} />
         <h2 className="text-white font-bold text-xl uppercase tracking-wide">Nuevo Viaje</h2>
       </div>
 
       <div className="p-8 space-y-6">
-        {/* Fila 1: Puerto, Código, Fecha */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase">Puerto Descarga</label>
@@ -43,7 +41,6 @@ export default function CrearViaje() {
           </div>
         </div>
 
-        {/* Fila 2: Naviera, Buque */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase">
@@ -63,7 +60,6 @@ export default function CrearViaje() {
                 <option value="" disabled selected>Seleccione buque...</option>
               </select>
               
-              {/* Botón que abre el modal */}
               <button 
                 type="button"
                 onClick={() => setIsModalOpen(true)}
@@ -77,12 +73,15 @@ export default function CrearViaje() {
       </div>
 
       <div className="flex justify-center pb-8 mt-4">
-         <button className="bg-[#1d63b8] text-white px-14 py-3 rounded-md font-bold hover:bg-blue-700 transition-all shadow-lg flex items-center gap-3 text-lg">
-            <FileText size={22} /> Crear Viaje
-         </button>
+        <Link 
+          href="/dashboard/viaje/detalle" 
+          className="bg-[#1d63b8] text-white px-14 py-3 rounded-md font-bold hover:bg-blue-700 transition-all shadow-lg flex items-center gap-3 text-lg"
+        >
+          <FileText size={22} /> 
+          Crear Viaje
+        </Link>
       </div>
 
-      {/* Renderizado del Modal */}
       <ModalCrearBuque 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
