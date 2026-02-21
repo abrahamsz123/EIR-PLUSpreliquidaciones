@@ -16,3 +16,7 @@ router.on('/dashboard/viaje/detalle').renderInertia('DetalleViajePage')
 router.on('/dashboard/viaje/detalle/crearblmaster').renderInertia('CrearBLMasterPage')
 router.on('/dashboard/viaje/detalle/blmaster').renderInertia('DetalleBLMasterPage')
 router.on('/dashboard/viaje/detalle/blmaster/crearblhouse').renderInertia('CrearBLHousePage')
+
+const SessionController = () => import('#controllers/session_controller')
+router.post('login', [SessionController, 'store'])
+router.post('logout', [SessionController, 'destroy'])
