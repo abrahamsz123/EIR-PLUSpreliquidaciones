@@ -1,79 +1,143 @@
 import { useState } from 'react'
-import { Settings, FileText, PencilLine } from 'lucide-react'
+import { Settings, FileText, PencilLine, Anchor, FileStack } from 'lucide-react'
 import { Link } from '@inertiajs/react' 
 
-export default function DetalleViaje() {
+export default function DetalleViaje({ viaje }: any) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
+  const nombrePuerto = viaje.puertoDescarga === 'VEPBL' ? 'PUERTO CABELLO' : 'LA GUAIRA'
+
   return (
-    <div className="flex flex-col lg:flex-row gap-6 font-sans">
-      <div className="flex-1 bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
-        <div className="bg-[#1d63b8] py-3 px-6 flex justify-between items-center text-white relative">
-          <h2 className="font-bold text-lg uppercase tracking-wider">Viaje - [Puerto] [Código]</h2>
-          
+    <div className="flex flex-col lg:flex-row gap-5 p-2 font-sans text-gray-700">
+      
+      {/* SECCIÓN IZQUIERDA: DETALLES DEL VIAJE */}
+      <div className="flex-[1.2] bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+        
+        {/* Encabezado Izquierdo (Sin Estatus) */}
+        <div className="bg-[#1d63b8] px-5 py-4 flex justify-between items-center text-white">
+          <div className="flex items-center gap-4">
+            <div className="bg-white/10 p-2 rounded-lg">
+              <Anchor size={22} strokeWidth={2.5} />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight leading-none uppercase">
+                Viaje - {viaje.codigo}
+              </h1>
+              <p className="text-[10px] text-blue-100/80 mt-1 font-medium uppercase tracking-wider">
+                {nombrePuerto} • Información General
+              </p>
+            </div>
+          </div>
+
           <div className="relative">
             <button 
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="p-1 rounded-md hover:bg-white/20 transition-colors"
+              onClick={() => setIsMenuOpen(!isMenuOpen)} 
+              className="p-1.5 rounded-md hover:bg-white/20 transition-colors"
             >
-              <Settings size={22} className={`transition-transform duration-300 ${isMenuOpen ? 'rotate-90' : ''}`} />
+              <Settings size={18} className={`transition-transform ${isMenuOpen ? 'rotate-90' : ''}`} />
             </button>
-
             {isMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-xl border border-gray-200 z-50 py-1 animate-in fade-in zoom-in-95 duration-100 text-gray-700">
-                {/* Opción 1: Editar Viaje */}
-                <button 
-                  className="w-full flex items-center px-4 py-3 text-sm hover:bg-gray-50 transition-colors group"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <PencilLine size={18} className="mr-3 text-gray-500 group-hover:text-[#1d63b8]" />
-                  <span className="font-medium group-hover:text-[#1d63b8]">Editar Viaje</span>
-                </button>
-
-                <div className="border-t border-gray-100 my-1"></div>
-
-                {/* Opción 2: Crear BL Master */}
+              <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-xl border border-gray-100 z-50 py-1 animate-in fade-in zoom-in-95 duration-150">
+                
+                {/* BOTÓN ACTIVADO: Ahora es un Link que lleva a la ruta de edición */}
                 <Link 
-                  href="/dashboard/viaje/detalle/crearblmaster"
-                  className="w-full flex items-center px-4 py-3 text-sm hover:bg-gray-50 transition-colors group"
-                  onClick={() => setIsMenuOpen(false)}
+                  href={`/dashboard/viaje/editar/${viaje.id}`} 
+                  className="w-full flex items-center px-4 py-2.5 text-xs hover:bg-gray-50 font-semibold text-gray-600 group"
                 >
-                  <FileText size={18} className="mr-3 text-gray-500 group-hover:text-[#1d63b8]" />
-                  <span className="font-medium group-hover:text-[#1d63b8]">Crear BL Master</span>
+                  <PencilLine size={14} className="mr-2 text-gray-400 group-hover:text-[#1d63b8]" /> 
+                  <span className="group-hover:text-[#1d63b8]">Editar Viaje</span>
+                </Link>
+
+                <div className="border-t border-gray-50 my-1"></div>
+                
+                <Link 
+                  href="/dashboard/viaje/detalle/crearblmaster" 
+                  className="w-full flex items-center px-4 py-2.5 text-xs hover:bg-gray-50 font-semibold text-gray-600 group"
+                >
+                  <FileText size={14} className="mr-2 text-gray-400 group-hover:text-[#1d63b8]" /> 
+                  <span className="group-hover:text-[#1d63b8]">Crear BL Master</span>
                 </Link>
               </div>
             )}
           </div>
         </div>
-        
-        <div className="p-6 grid grid-cols-3 gap-y-8 text-sm">
-          <div><p className="font-bold text-gray-400 mb-1">Puerto de descarga</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div><p className="font-bold text-gray-400 mb-1">Naviera</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div><p className="font-bold text-gray-400 mb-1">Buque</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div><p className="font-bold text-gray-400 mb-1">Fecha de Atraque</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div><p className="font-bold text-gray-400 mb-1">Status</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div><p className="font-bold text-gray-400 mb-1">Creador</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div className="col-span-2"><p className="font-bold text-gray-400 mb-1">Referencia</p><p className="italic text-gray-300">[Vacío]</p></div>
-          <div><p className="font-bold text-gray-400 mb-1">Equipos</p><p className="text-gray-800 font-bold">0</p></div>
+
+        {/* Datos del Viaje */}
+        <div className="p-6 grid grid-cols-3 gap-x-4 gap-y-6 flex-1">
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Puerto Descarga</p>
+            <p className="text-xs font-bold text-gray-800 uppercase">{nombrePuerto}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Naviera</p>
+            <p className="text-xs font-bold text-gray-800">{viaje.naviera?.nombre}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Buque</p>
+            <p className="text-xs font-bold text-gray-800">{viaje.buque?.nombre}</p>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Fecha Atraque</p>
+            <p className="text-xs font-bold text-gray-800">{viaje.fechaAtraque}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Status</p>
+            <p className="text-[11px] font-black text-blue-600 uppercase tracking-tight">{viaje.status}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Creador</p>
+            <p className="text-xs font-bold text-gray-800 uppercase">{viaje.creador?.nombre}</p>
+          </div>
+
+          <div className="col-span-2 bg-gray-50/50 p-3 rounded border border-gray-100">
+            <p className="text-[9px] font-bold text-gray-400 uppercase mb-1 tracking-widest">Referencia del Sistema</p>
+            <p className="text-[11px] font-semibold text-gray-600 leading-tight font-mono">
+              {viaje.referencia}
+            </p>
+          </div>
+          <div className="flex flex-col justify-center items-center bg-blue-50/30 rounded border border-blue-100/50 p-2">
+            <p className="text-[9px] font-bold text-blue-400 uppercase tracking-widest">Equipos</p>
+            <p className="text-xl font-black text-[#1d63b8]">0</p>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
-        <div className="bg-[#1d63b8] py-3 px-6 text-center text-white">
-          <h2 className="font-bold text-lg uppercase tracking-wider">BLs Master</h2>
+      {/* SECCIÓN DERECHA: BLS MASTER (Modernizado) */}
+      <div className="flex-1 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+        <div className="bg-[#1d63b8] px-5 py-4 flex items-center gap-4 text-white">
+          <div className="bg-white/10 p-2 rounded-lg">
+            <FileStack size={22} strokeWidth={2.5} />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight leading-none uppercase">
+              BLs Master
+            </h2>
+            <p className="text-[10px] text-blue-100/80 mt-1 font-medium uppercase tracking-wider">
+              Registros asociados al viaje
+            </p>
+          </div>
         </div>
-        <div className="p-4">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="text-gray-400 font-bold text-xs border-b border-gray-100 uppercase">
-                <th className="py-3 px-2">Cod BL</th>
+
+        <div className="flex-1 overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="bg-gray-50 border-b border-gray-100">
+              <tr className="text-[9px] font-black text-gray-400 uppercase tracking-tighter">
+                <th className="py-3 px-4">Cod BL</th>
                 <th className="py-3 px-2">Naviera</th>
                 <th className="py-3 px-2">Embarcador</th>
-                <th className="py-3 px-2">Consignatario</th>
+                <th className="py-3 px-4 text-right">Consignatario</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colSpan={4} className="py-10 text-center text-gray-300 italic">No hay BLs Master registrados</td></tr>
+              <tr>
+                <td colSpan={4} className="py-20 text-center">
+                  <div className="flex flex-col items-center gap-2 opacity-30">
+                    <FileText size={32} />
+                    <p className="text-[10px] font-bold uppercase tracking-widest">Sin registros</p>
+                  </div>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
