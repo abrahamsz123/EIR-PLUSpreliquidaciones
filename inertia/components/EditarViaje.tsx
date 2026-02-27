@@ -6,18 +6,19 @@ import ModalCrearBuque from './CrearBuque'
 export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   
-  // Inicializamos con los datos actuales del viaje
+  // Inicializamos con los nombres de propiedad correctos (camelCase)
   const { data, setData, patch, processing, errors } = useForm({
-    puertoDescarga: viaje.puerto_descarga || viaje.puertoDescarga,
-    // Quitamos el "V/" para que el usuario solo edite el código
-    codigoViaje: viaje.codigo.replace('V/', ''), 
-    fechaAtraque: viaje.fecha_atraque || viaje.fechaAtraque,
-    navieraId: viaje.naviera_id || viaje.navieraId,
-    buqueId: viaje.buque_id || viaje.buqueId
+    puertoDescarga: viaje.puertoDescarga,
+    // Limpiamos el "V/" para la edición
+    codigoViaje: viaje.codigo ? viaje.codigo.replace('V/', '') : '', 
+    fechaAtraque: viaje.fechaAtraque,
+    navieraId: String(viaje.navieraId), // Forzamos a string para el select
+    buqueId: String(viaje.buqueId)
   })
 
+  // Filtramos buques por la naviera seleccionada
   const buquesFiltrados = buques?.filter(
-    (b: any) => b.navieraId === parseInt(data.navieraId)
+    (b: any) => String(b.navieraId) === String(data.navieraId)
   )
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -30,9 +31,9 @@ export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
       <div className="bg-[#1d63b8] py-4 px-6 flex items-center justify-between text-white">
         <div className="flex items-center gap-3">
             <Anchor size={24} />
-            <h2 className="font-bold text-xl uppercase">Editar Viaje {viaje.codigo}</h2>
+            <h2 className="font-bold text-xl uppercase tracking-wider text-white">Editar Viaje {viaje.codigo}</h2>
         </div>
-        <Link href={`/dashboard/viaje/detalle/${viaje.id}`} className="hover:bg-white/10 p-2 rounded-full transition-colors">
+        <Link href={`/dashboard/viaje/detalle/${viaje.id}`} className="hover:bg-white/10 p-2 rounded-full transition-colors text-white">
             <ArrowLeft size={20} />
         </Link>
       </div>
@@ -56,12 +57,12 @@ export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase text-xs">Codigo Viaje*</label>
             <div className="flex">
-              <span className={`inline-flex items-center px-4 py-2.5 rounded-l-md border border-r-0 ${errors.codigoViaje ? 'border-red-500 bg-red-50' : 'border-gray-300 bg-gray-50'} text-gray-600 font-bold italic`}>V/</span>
+              <span className={`inline-flex items-center px-4 py-2.5 rounded-l-md border border-r-0 ${errors.codigoViaje ? 'border-red-500 bg-red-50 text-red-600' : 'border-gray-300 bg-gray-50 text-gray-600'} font-bold italic`}>V/</span>
               <input 
                 type="text" 
                 value={data.codigoViaje}
                 onChange={e => setData('codigoViaje', e.target.value.toUpperCase())}
-                className={`flex-1 border ${errors.codigoViaje ? 'border-red-500' : 'border-gray-300'} rounded-r-md px-4 py-2.5 outline-none`} 
+                className={`flex-1 border ${errors.codigoViaje ? 'border-red-500' : 'border-gray-300'} rounded-r-md px-4 py-2.5 outline-none text-gray-700 focus:ring-2 focus:ring-blue-500`} 
                 required
               />
             </div>
@@ -74,7 +75,7 @@ export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
               type="date" 
               value={data.fechaAtraque}
               onChange={e => setData('fechaAtraque', e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500" 
+              className="w-full border border-gray-300 rounded-md px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 text-gray-700" 
               required
             />
           </div>
@@ -85,12 +86,16 @@ export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase text-xs">Naviera*</label>
             <select 
               value={data.navieraId}
-              onChange={e => setData('navieraId', e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={e => {
+                setData('navieraId', e.target.value)
+                setData('buqueId', '') // Reset buque al cambiar naviera
+              }}
+              className="w-full border border-gray-300 rounded-md px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"
               required
             >
+              <option value="">Seleccione naviera...</option>
               {navieras?.map((n: any) => (
-                <option key={n.id} value={n.id}>{n.nombre}</option>
+                <option key={n.id} value={String(n.id)}>{n.nombre}</option>
               ))}
             </select>
           </div>
@@ -101,14 +106,15 @@ export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
               <select 
                 value={data.buqueId}
                 onChange={e => setData('buqueId', e.target.value)}
-                className="flex-1 border border-gray-300 rounded-md px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 border border-gray-300 rounded-md px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"
                 required
               >
+                <option value="">Seleccione buque...</option>
                 {buquesFiltrados?.map((b: any) => (
-                  <option key={b.id} value={b.id}>{b.nombre}</option>
+                  <option key={b.id} value={String(b.id)}>{b.nombre}</option>
                 ))}
               </select>
-              <button type="button" onClick={() => setIsModalOpen(true)} className="bg-[#48bb78] text-white px-4 py-2 rounded-md font-bold hover:bg-green-600 flex items-center text-xs">
+              <button type="button" onClick={() => setIsModalOpen(true)} className="bg-[#48bb78] text-white px-4 py-2 rounded-md font-bold hover:bg-green-600 flex items-center text-xs shadow-sm">
                 <Plus size={16} className="mr-1" /> Buque
               </button>
             </div>
@@ -119,14 +125,19 @@ export default function EditarViaje({ viaje, navieras, puertos, buques }: any) {
           <button 
             type="submit" 
             disabled={processing}
-            className="bg-[#1d63b8] text-white px-12 py-3 rounded-md font-bold hover:bg-blue-700 shadow-lg flex items-center gap-3 disabled:opacity-50"
+            className="bg-[#1d63b8] text-white px-12 py-3 rounded-md font-bold hover:bg-blue-700 shadow-lg flex items-center gap-3 disabled:opacity-50 transition-all"
           >
             <Save size={20} /> {processing ? 'Guardando...' : 'Guardar Cambios'}
           </button>
         </div>
       </form>
 
-      <ModalCrearBuque isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} navieras={navieras} preSelectedNavieraId={data.navieraId} />
+      <ModalCrearBuque 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        navieras={navieras} 
+        preSelectedNavieraId={data.navieraId} 
+      />
     </div>
   )
 }

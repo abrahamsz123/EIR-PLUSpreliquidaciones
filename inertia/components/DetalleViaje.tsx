@@ -13,7 +13,7 @@ export default function DetalleViaje({ viaje }: any) {
       {/* SECCIÓN IZQUIERDA: DETALLES DEL VIAJE */}
       <div className="flex-[1.2] bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden flex flex-col">
         
-        {/* Encabezado Izquierdo (Sin Estatus) */}
+        {/* Encabezado Izquierdo */}
         <div className="bg-[#1d63b8] px-5 py-4 flex justify-between items-center text-white">
           <div className="flex items-center gap-4">
             <div className="bg-white/10 p-2 rounded-lg">
@@ -38,8 +38,6 @@ export default function DetalleViaje({ viaje }: any) {
             </button>
             {isMenuOpen && (
               <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-xl border border-gray-100 z-50 py-1 animate-in fade-in zoom-in-95 duration-150">
-                
-                {/* BOTÓN ACTIVADO: Ahora es un Link que lleva a la ruta de edición */}
                 <Link 
                   href={`/dashboard/viaje/editar/${viaje.id}`} 
                   className="w-full flex items-center px-4 py-2.5 text-xs hover:bg-gray-50 font-semibold text-gray-600 group"
@@ -47,11 +45,9 @@ export default function DetalleViaje({ viaje }: any) {
                   <PencilLine size={14} className="mr-2 text-gray-400 group-hover:text-[#1d63b8]" /> 
                   <span className="group-hover:text-[#1d63b8]">Editar Viaje</span>
                 </Link>
-
                 <div className="border-t border-gray-50 my-1"></div>
-                
                 <Link 
-                  href="/dashboard/viaje/detalle/crearblmaster" 
+                  href={`/dashboard/viaje/${viaje.id}/crear-bl-master`} 
                   className="w-full flex items-center px-4 py-2.5 text-xs hover:bg-gray-50 font-semibold text-gray-600 group"
                 >
                   <FileText size={14} className="mr-2 text-gray-400 group-hover:text-[#1d63b8]" /> 
@@ -98,21 +94,19 @@ export default function DetalleViaje({ viaje }: any) {
           </div>
           <div className="flex flex-col justify-center items-center bg-blue-50/30 rounded border border-blue-100/50 p-2">
             <p className="text-[9px] font-bold text-blue-400 uppercase tracking-widest">Equipos</p>
-            <p className="text-xl font-black text-[#1d63b8]">0</p>
+            <p className="text-xl font-black text-[#1d63b8]">{viaje.blMasters?.length || 0}</p>
           </div>
         </div>
       </div>
 
-      {/* SECCIÓN DERECHA: BLS MASTER (Modernizado) */}
+      {/* SECCIÓN DERECHA: BLS MASTER DINÁMICA */}
       <div className="flex-1 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden flex flex-col">
         <div className="bg-[#1d63b8] px-5 py-4 flex items-center gap-4 text-white">
           <div className="bg-white/10 p-2 rounded-lg">
             <FileStack size={22} strokeWidth={2.5} />
           </div>
           <div>
-            <h2 className="text-xl font-bold tracking-tight leading-none uppercase">
-              BLs Master
-            </h2>
+            <h2 className="text-xl font-bold tracking-tight leading-none uppercase">BLs Master</h2>
             <p className="text-[10px] text-blue-100/80 mt-1 font-medium uppercase tracking-wider">
               Registros asociados al viaje
             </p>
@@ -130,14 +124,35 @@ export default function DetalleViaje({ viaje }: any) {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td colSpan={4} className="py-20 text-center">
-                  <div className="flex flex-col items-center gap-2 opacity-30">
-                    <FileText size={32} />
-                    <p className="text-[10px] font-bold uppercase tracking-widest">Sin registros</p>
-                  </div>
-                </td>
-              </tr>
+              {/* LÓGICA DINÁMICA: Recorremos los BLs reales del viaje */}
+              {viaje.blMasters && viaje.blMasters.length > 0 ? (
+                viaje.blMasters.map((bl: any) => (
+                  <tr key={bl.id} className="hover:bg-blue-50/50 transition-colors border-b border-gray-50 last:border-0 group">
+                    <td className="py-3 px-4">
+                      {/* ENLACE AL DETALLE: Ahora es clickeable */}
+                      <Link 
+                        href={`/dashboard/bl-master/detalle/${bl.id}`}
+                        className="text-[#1d63b8] font-bold text-xs hover:underline flex items-center gap-2"
+                      >
+                        <FileText size={12} className="text-blue-300" />
+                        {bl.codigoBl}
+                      </Link>
+                    </td>
+                    <td className="py-3 px-2 text-[11px] font-medium text-gray-500 uppercase">{viaje.naviera?.nombre}</td>
+                    <td className="py-3 px-2 text-[11px] font-medium text-gray-600 uppercase">{bl.embarcador?.nombre || 'N/A'}</td>
+                    <td className="py-3 px-4 text-right text-[11px] font-medium text-gray-600 uppercase">{bl.consignatario?.nombre || 'N/A'}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={4} className="py-20 text-center">
+                    <div className="flex flex-col items-center gap-2 opacity-30">
+                      <FileText size={32} />
+                      <p className="text-[10px] font-bold uppercase tracking-widest">Sin registros asociados</p>
+                    </div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
