@@ -5,6 +5,8 @@ import Puerto from '#models/puerto'
 import Entidad from '#models/entidad'
 import BlMaster from '#models/bl_master' 
 import type { HttpContext } from '@adonisjs/core/http'
+import TipoEquipo from '#models/tipo_equipo' 
+import BlHouse from '#models/bl_house'
 
 export default class ViajesController {
 
@@ -54,18 +56,26 @@ export default class ViajesController {
   }
 
   public async show({ params, inertia }: HttpContext) {
-    // ACTUALIZACIÓN: Cargamos blMasters y sus relaciones de entidades
+    // 1. Cargamos el viaje y precargamos los equipos dentro de cada BL Master
     const viaje = await Viaje.query()
       .where('id', params.id)
       .preload('naviera')
       .preload('buque')
       .preload('creador')
       .preload('blMasters', (q) => {
-        q.preload('embarcador').preload('consignatario')
+        // PRECARGAMOS los equipos para contarlos
+        q.preload('embarcador').preload('consignatario').preload('equipos')
       })
       .firstOrFail()
 
-    return inertia.render('DetalleViajePage', { viaje: viaje.toJSON() })
+    // 2. Calculamos el total de equipos sumando la longitud del arreglo 'equipos' de cada BL
+    const totalEquipos = viaje.blMasters.reduce((acc, bl) => acc + (bl.equipos?.length || 0), 0)
+
+    return inertia.render('DetalleViajePage', { 
+      viaje: viaje.toJSON(),
+      // Pasamos el total calculado
+      contadorEquipos: totalEquipos 
+    })
   }
 
   public async edit({ params, inertia }: HttpContext) {
@@ -161,10 +171,182 @@ export default class ViajesController {
       .preload('embarcador')
       .preload('consignatario')
       .preload('puerto')
+      .preload('equipos', (q) => q.preload('tipoEquipo'))
+      // --- CARGAMOS LOS HOUSES PARA LA TABLA ---
+      .preload('blHouses', (h) => h.preload('embarcador').preload('consignatario'))
       .firstOrFail()
 
+    const tipoEquipos = await TipoEquipo.all()
+
     return inertia.render('DetalleBLMasterPage', { 
-      blMaster: bl.toJSON() 
+      blMaster: bl.toJSON(),
+      tipoEquipos: tipoEquipos.map(t => t.toJSON())
     })
   }
+
+  public async createBLHouse({ params, inertia }: HttpContext) {
+    const blMaster = await BlMaster.query()
+      .where('id', params.id)
+      .preload('puerto')
+      .firstOrFail()
+
+    const entidades = await Entidad.query().orderBy('nombre', 'asc')
+
+    return inertia.render('CrearBLHousePage', { 
+      blMaster: blMaster.toJSON(),
+      entidades: entidades.map(e => e.toJSON())
+    })
+  }
+
+public async storeBLHouse({ request, response, auth, session }: HttpContext) {
+  const data = request.all()
+  const codigoLimpio = data.codigoBl.trim().toUpperCase()
+
+  const existe = await BlHouse.query()
+    .where('bl_master_id', data.blMasterId)
+    .where('codigo_bl', codigoLimpio)
+    .first()
+
+  if (existe) {
+    session.flash('errors', { codigoBl: 'Este código de BL House ya existe para este Master.' })
+    return response.redirect().back()
+  }
+
+  // Creamos el registro capturando la instancia para obtener el ID
+  const house = await BlHouse.create({
+    blMasterId: data.blMasterId,
+    usuarioId: auth.user!.id,
+    embarcadorId: data.embarcadorId,
+    consignatarioId: data.consignatarioId,
+    codigoBl: codigoLimpio,
+    puertoEmbarqueId: data.puertoEmbarqueId, 
+    fechaAtraque: data.fechaAtraque,
+    fechaFinOperaciones: data.fechaFinOperaciones,
+    referencia: data.referencia,
+    status: 'Creado',
+    condicionPago: 'PREPAID'
+  })
+
+  // REDIRECCIÓN: Ahora te lleva directo al House
+  return response.redirect().toPath(`/dashboard/bl-house/detalle/${house.id}`)
+}
+
+  public async editBLMaster({ params, inertia }: HttpContext) {
+  // 1. Buscamos el BL Master con sus relaciones actuales
+  const bl = await BlMaster.query()
+    .where('id', params.id)
+    .preload('viaje')
+    .preload('puerto')
+    .firstOrFail()
+
+  // 2. Traemos puertos y entidades para los selectores (igual que en Crear)
+  const puertos = await Puerto.query().orderBy('nombre', 'asc')
+  const entidades = await Entidad.query().orderBy('nombre', 'asc')
+
+  return inertia.render('EditarBLMasterPage', { 
+    blMaster: bl.toJSON(),
+    viaje: bl.viaje.toJSON(),
+    puertos: puertos.map(p => p.toJSON()),
+    entidades: entidades.map(e => e.toJSON())
+  })
+}
+
+public async updateBLMaster({ params, request, response, session }: HttpContext) {
+  const bl = await BlMaster.findOrFail(params.id)
+  const data = request.all()
+  const codigoLimpio = data.codigoBl.trim().toUpperCase()
+
+  // Validación de duplicado (evitar que choque con otros BLs pero ignorar el actual)
+  const duplicado = await BlMaster.query()
+    .where('codigo_bl', codigoLimpio)
+    .whereNot('id', bl.id)
+    .first()
+
+  if (duplicado) {
+    session.flash('errors', { codigoBl: 'Este código de BL ya pertenece a otro registro.' })
+    return response.redirect().back()
+  }
+
+  // Actualizamos los campos
+  bl.merge({
+    codigoBl: codigoLimpio,
+    embarcadorId: data.embarcadorId,
+    puertoEmbarqueId: data.puertoEmbarqueId,
+    consignatarioId: data.consignatarioId,
+    fechaFinOperaciones: data.fechaFinOperaciones,
+    referencia: data.referenciaViaje
+  })
+
+  await bl.save()
+
+  // Redirigimos al detalle del BL Master actualizado
+  return response.redirect().toPath(`/dashboard/bl-master/detalle/${bl.id}`)
+  }
+
+  public async showBLHouse({ params, inertia }: HttpContext) {
+    const house = await BlHouse.query()
+      .where('id', params.id)
+      .preload('creador')
+      .preload('puerto')
+      .preload('master', (m) => {
+        m.preload('viaje', (v) => v.preload('naviera'))
+        m.preload('equipos', (q) => q.whereNull('bl_house_id')) // Lista Izquierda (Libres)
+      })
+      .preload('equipos') // Lista Derecha (Ya asignados) - YA NO DEBE ESTAR EN ROJO
+      .firstOrFail()
+
+    return inertia.render('DetalleBLHousePage', { 
+      blHouse: house.toJSON(),
+      equiposDisponibles: house.master.equipos.map(e => e.toJSON()),
+      equiposAsignados: house.equipos.map(e => e.toJSON())
+    })
+  }
+
+  public async editBLHouse({ params, inertia }: HttpContext) {
+  // 1. Buscamos el BL House con sus relaciones para rellenar el formulario
+  const house = await BlHouse.query()
+    .where('id', params.id)
+    .preload('puerto')
+    .firstOrFail()
+
+  // 2. Traemos las entidades para los selectores (igual que en Crear)
+  const entidades = await Entidad.query().orderBy('nombre', 'asc')
+
+  return inertia.render('EditarBLHousePage', { 
+    blHouse: house.toJSON(),
+    entidades: entidades.map(e => e.toJSON())
+  })
+}
+
+public async updateBLHouse({ params, request, response, session }: HttpContext) {
+  const house = await BlHouse.findOrFail(params.id)
+  const data = request.all()
+  const codigoLimpio = data.codigoBl.trim().toUpperCase()
+
+  // Validación: Que el código no exista en OTRO registro del mismo Master
+  const duplicado = await BlHouse.query()
+    .where('bl_master_id', house.blMasterId)
+    .where('codigo_bl', codigoLimpio)
+    .whereNot('id', house.id)
+    .first()
+
+  if (duplicado) {
+    session.flash('errors', { codigoBl: 'Este código de BL House ya lo tiene otro registro en este Master.' })
+    return response.redirect().back()
+  }
+
+  // Actualizamos solo los campos permitidos (No los heredados)
+  house.merge({
+    codigoBl: codigoLimpio,
+    embarcadorId: data.embarcadorId,
+    consignatarioId: data.consignatarioId,
+    referencia: data.referencia
+  })
+
+  await house.save()
+
+  // Redirigimos de vuelta al detalle del House para ver los cambios
+  return response.redirect().toPath(`/dashboard/bl-house/detalle/${house.id}`)
+  }
+  
 }

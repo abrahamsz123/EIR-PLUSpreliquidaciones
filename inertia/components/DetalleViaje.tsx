@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Settings, FileText, PencilLine, Anchor, FileStack } from 'lucide-react'
 import { Link } from '@inertiajs/react' 
 
-export default function DetalleViaje({ viaje }: any) {
+export default function DetalleViaje({ viaje, contadorEquipos }: any) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
   const nombrePuerto = viaje.puertoDescarga === 'VEPBL' ? 'PUERTO CABELLO' : 'LA GUAIRA'
@@ -92,9 +92,12 @@ export default function DetalleViaje({ viaje }: any) {
               {viaje.referencia}
             </p>
           </div>
-          <div className="flex flex-col justify-center items-center bg-blue-50/30 rounded border border-blue-100/50 p-2">
+          
+          {/* --- RECUADRO DE EQUIPOS DINÁMICO --- */}
+          <div className="flex flex-col justify-center items-center bg-blue-50/30 rounded border border-blue-100/50 p-2 transition-all hover:bg-blue-100/40">
             <p className="text-[9px] font-bold text-blue-400 uppercase tracking-widest">Equipos</p>
-            <p className="text-xl font-black text-[#1d63b8]">{viaje.blMasters?.length || 0}</p>
+            {/* Pintamos el contador real */}
+            <p className="text-2xl font-black text-[#1d63b8]">{contadorEquipos || 0}</p>
           </div>
         </div>
       </div>
@@ -124,12 +127,10 @@ export default function DetalleViaje({ viaje }: any) {
               </tr>
             </thead>
             <tbody>
-              {/* LÓGICA DINÁMICA: Recorremos los BLs reales del viaje */}
               {viaje.blMasters && viaje.blMasters.length > 0 ? (
                 viaje.blMasters.map((bl: any) => (
                   <tr key={bl.id} className="hover:bg-blue-50/50 transition-colors border-b border-gray-50 last:border-0 group">
                     <td className="py-3 px-4">
-                      {/* ENLACE AL DETALLE: Ahora es clickeable */}
                       <Link 
                         href={`/dashboard/bl-master/detalle/${bl.id}`}
                         className="text-[#1d63b8] font-bold text-xs hover:underline flex items-center gap-2"

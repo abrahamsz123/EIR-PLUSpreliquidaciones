@@ -1,15 +1,14 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, belongsTo } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
-
-// Importamos los modelos relacionados
+import { BaseModel, column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Viaje from '#models/viaje'
 import User from '#models/user'
 import Entidad from '#models/entidad'
 import Puerto from '#models/puerto'
+import Equipo from '#models/equipo'
+import BlHouse from '#models/bl_house' // Importamos el modelo House
 
 export default class BlMaster extends BaseModel {
-  // Definimos explícitamente el nombre de la tabla
   public static table = 'bl_masters'
 
   @column({ isPrimary: true })
@@ -46,28 +45,28 @@ export default class BlMaster extends BaseModel {
   declare status: string
 
   // --- RELACIONES ---
-
-  // Relación con el Viaje
   @belongsTo(() => Viaje, { foreignKey: 'viajeId' })
   declare viaje: BelongsTo<typeof Viaje>
 
-  // Relación con el Usuario que lo creó
   @belongsTo(() => User, { foreignKey: 'usuarioId' })
   declare creador: BelongsTo<typeof User>
 
-  // Relación con el Embarcador (desde la tabla entidades)
   @belongsTo(() => Entidad, { foreignKey: 'embarcadorId' })
   declare embarcador: BelongsTo<typeof Entidad>
 
-  // Relación con el Consignatario (desde la tabla entidades)
   @belongsTo(() => Entidad, { foreignKey: 'consignatarioId' })
   declare consignatario: BelongsTo<typeof Entidad>
 
-  // Relación con el Puerto de Embarque
   @belongsTo(() => Puerto, { foreignKey: 'puertoEmbarqueId' })
   declare puerto: BelongsTo<typeof Puerto>
 
-  // Timestamps automáticos
+  @hasMany(() => Equipo, { foreignKey: 'blMasterId' })
+  declare equipos: HasMany<typeof Equipo>
+
+  // --- NUEVA RELACIÓN: Para ver los Houses en el detalle ---
+  @hasMany(() => BlHouse, { foreignKey: 'blMasterId' })
+  declare blHouses: HasMany<typeof BlHouse>
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

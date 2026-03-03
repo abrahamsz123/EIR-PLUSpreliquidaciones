@@ -1,21 +1,47 @@
 import { useState } from 'react'
-import { Settings, FileText, Anchor, PencilLine, Plus, Home } from 'lucide-react'
-import { Link } from '@inertiajs/react'
+// Añadimos 'X' al final de la lista de iconos para corregir el error
+import { Settings, FileText, Anchor, PencilLine, Plus, Home, X } from 'lucide-react'
+import { Link, router } from '@inertiajs/react' 
 import CrearEquipo from './CrearEquipo'
+import ConfirmacionSiNo from './ConfirmacionSiNo'
+ // Importamos tu archivo con el nombre nuevo
 
-export default function DetalleBLMaster({ blMaster }: any) {
+export default function DetalleBLMaster({ blMaster, tipoEquipos }: any) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isModalEquipoOpen, setIsModalEquipoOpen] = useState(false)
-  const [showEquiposCard, setShowEquiposCard] = useState(false)
+  
+  // --- NUEVOS ESTADOS PARA LA ANULACIÓN ---
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [equipoToDelete, setEquipoToDelete] = useState<any>(null)
 
   const labelStyle = "text-gray-500 font-bold text-xs uppercase tracking-tight mb-1"
   const valueStyle = "text-gray-700 font-medium text-sm min-h-[1.25rem] italic"
+
+  // Función para abrir el modal de confirmación
+  const openDeleteModal = (equipo: any) => {
+    setEquipoToDelete(equipo)
+    setIsDeleteModalOpen(true)
+  }
+
+  // Función que ejecuta el borrado real en la BDD
+  const handleAnularEquipo = () => {
+    if (equipoToDelete) {
+      router.delete(`/dashboard/equipos/${equipoToDelete.id}`, {
+        onSuccess: () => {
+          setIsDeleteModalOpen(false)
+          setEquipoToDelete(null)
+        },
+        preserveScroll: true
+      })
+    }
+  }
 
   return (
     <div className="font-sans relative">
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         
-        <div className="flex-[1.2] bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden">
+        {/* LADO IZQUIERDO: INFORMACIÓN DEL BL MASTER */}
+        <div className="flex-[1.2] bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden text-gray-700">
           <div className="bg-[#1d63b8] py-2.5 px-6 flex justify-between items-center text-white relative">
             <div className="flex items-center gap-2">
               <FileText size={18} />
@@ -34,14 +60,28 @@ export default function DetalleBLMaster({ blMaster }: any) {
 
               {isMenuOpen && (
                 <div className="absolute right-0 mt-2 w-60 bg-white rounded-md shadow-xl border border-gray-200 z-50 py-1 animate-in fade-in zoom-in-95 duration-100 text-gray-700">
-                  <Link href={`/dashboard/viaje/detalle/${blMaster?.viajeId}`} className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group border-b border-gray-50" onClick={() => setIsMenuOpen(false)}>
+                  
+                  {/* VER VIAJE ASOCIADO */}
+                  <Link 
+                    href={`/dashboard/viaje/detalle/${blMaster?.viajeId}`} 
+                    className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group border-b border-gray-50" 
+                    onClick={() => setIsMenuOpen(false)}
+                  >
                     <Anchor size={16} className="mr-3 text-gray-500" />
                     <span className="font-medium">Ver viaje asociado</span>
                   </Link>
-                  <button className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group border-b border-gray-50">
+
+                  {/* EDITAR BL (ACTUALIZADO A LINK) */}
+                  <Link 
+                    href={`/dashboard/bl-master/editar/${blMaster?.id}`} 
+                    className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group border-b border-gray-50"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
                     <PencilLine size={16} className="mr-3 text-gray-500" />
                     <span className="font-medium">Editar BL</span>
-                  </button>
+                  </Link>
+
+                  {/* CREAR EQUIPO */}
                   <button 
                     onClick={() => { setIsMenuOpen(false); setIsModalEquipoOpen(true); }}
                     className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group border-b border-gray-50"
@@ -49,14 +89,17 @@ export default function DetalleBLMaster({ blMaster }: any) {
                     <Plus size={16} className="mr-3 text-gray-500" />
                     <span className="font-medium">Crear Equipo</span>
                   </button>
+
+                  {/* CREAR BL HOUSE */}
                   <Link 
-                    href="/dashboard/viaje/detalle/blmaster/crearblhouse"
-                    className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group border-b border-gray-50"
+                    href={`/dashboard/bl-master/${blMaster?.id}/crear-bl-house`} 
+                    className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group"
                     onClick={() => setIsMenuOpen(false)}
                   > 
                     <FileText size={16} className="mr-3 text-gray-500" />
                     <span className="font-medium">Crear BL House</span>
                   </Link>
+
                 </div>
               )}
             </div>
@@ -76,43 +119,72 @@ export default function DetalleBLMaster({ blMaster }: any) {
           </div>
         </div>
 
+        {/* LADO DERECHO: EQUIPOS Y BLS HOUSE */}
         <div className="flex-1 flex flex-col gap-6 self-start">
-          {/* ... (La tabla de Equipos y BLs House se mantienen igual) ... */}
-          {showEquiposCard && (
-               <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden animate-in slide-in-from-top-2 duration-500">
-                 <div className="bg-[#1d63b8] py-2.5 px-6 flex items-center gap-2 text-white font-bold text-sm tracking-wide">
-                   <Home size={18} />
-                   <h2>EQUIPOS</h2>
-                 </div>
-                 <div className="p-4">
-                   <p className="text-gray-500 text-[10px] text-center mb-4">* Los equipos sombreados en rojo deben asignarse a un BL House</p>
-                   <table className="w-full text-left">
-                     <thead>
-                       <tr className="text-gray-400 text-[10px] font-bold uppercase tracking-wider border-b border-gray-50">
-                         <th className="pb-3 px-2">Codigo de equipo</th>
-                         <th className="pb-3 px-2">Tipo equipo</th>
-                         <th className="pb-3 px-2">Facturado</th>
-                         <th className="pb-3 px-2">Status</th>
-                         <th className="pb-3 px-2 text-center">Anular</th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       <tr><td colSpan={5} className="py-10 text-center text-gray-200 text-xs italic font-medium">No hay equipos asociados</td></tr>
-                     </tbody>
-                   </table>
-                 </div>
-               </div>
+          
+          {/* LÓGICA DINÁMICA: Solo mostramos la card si existen equipos reales en el BL */}
+          {blMaster.equipos && blMaster.equipos.length > 0 && (
+            <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden animate-in slide-in-from-right-2 duration-500 text-gray-700">
+              <div className="bg-[#1d63b8] py-2.5 px-6 flex items-center gap-2 text-white font-bold text-sm tracking-wide">
+                <Home size={18} />
+                <h2>EQUIPOS</h2>
+              </div>
+              <div className="p-4">
+                <p className="text-gray-500 text-[9px] text-center mb-4 font-bold uppercase tracking-tight">
+                  <span className="text-red-500">* Los equipos sombreados en rojo deben asignarse a un BL House</span>
+                </p>
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="text-gray-400 text-[9px] font-black uppercase tracking-wider border-b border-gray-50">
+                      <th className="pb-3 px-2">Codigo de equipo</th>
+                      <th className="pb-3 px-2">Tipo equipo</th>
+                      <th className="pb-3 px-2">Status</th>
+                      <th className="pb-3 px-2 text-center">Anular</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {blMaster.equipos.map((eq: any) => (
+                      // --- LÓGICA DE SOMBREADO ROJO: Si blHouseId es nulo, aplicamos fondo rojo suave ---
+                      <tr key={eq.id} className={`text-xs transition-colors ${!eq.blHouseId ? 'bg-red-50 hover:bg-red-100/50' : 'hover:bg-blue-50/30'}`}>
+                        <td className={`py-3 px-2 font-mono font-bold ${!eq.blHouseId ? 'text-red-700' : 'text-blue-600'}`}>
+                          {eq.codigoEquipo}
+                        </td>
+                        <td className={`py-3 px-2 ${!eq.blHouseId ? 'text-red-900/60' : 'text-gray-600'}`}>
+                          {eq.tipoEquipo?.siglas}
+                        </td>
+                        <td className="py-3 px-2">
+                           <span className={`${!eq.blHouseId ? 'bg-red-200 text-red-800' : 'bg-green-100 text-green-700'} px-2 py-0.5 rounded text-[9px] font-bold uppercase`}>
+                              {eq.status}
+                           </span>
+                        </td>
+                        <td className="py-3 px-2 text-center">
+                           {/* BOTÓN X: Ahora abre el modal ConfirmacionSiNo */}
+                           <button 
+                             onClick={() => openDeleteModal(eq)}
+                             className="text-red-300 hover:text-red-600 transition-colors"
+                           >
+                             <X size={14} strokeWidth={2.5} />
+                           </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
 
-          <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden">
+          {/* --- SECCIÓN: CARD DE BLS HOUSE --- */}
+          <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden text-gray-700">
             <div className="bg-[#1d63b8] py-2.5 px-6 flex items-center gap-2 text-white font-bold text-sm tracking-wide uppercase">
               <FileText size={18} />
               <h2>BLs House</h2>
             </div>
+            
             <div className="p-4">
-               <table className="w-full text-left">
+              <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="text-gray-400 text-[10px] font-bold uppercase tracking-wider border-b border-gray-50">
+                  <tr className="text-gray-400 text-[9px] font-black uppercase tracking-wider border-b border-gray-50">
                     <th className="pb-3 px-2 text-center">Cod BL</th>
                     <th className="pb-3 px-2 text-center">Naviera</th>
                     <th className="pb-3 px-2 text-center">Embarcador</th>
@@ -120,7 +192,45 @@ export default function DetalleBLMaster({ blMaster }: any) {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td colSpan={4} className="py-20 text-center text-gray-200 text-xs italic font-medium">Sin registros asociados</td></tr>
+                  {blMaster.blHouses && blMaster.blHouses.length > 0 ? (
+                    blMaster.blHouses.map((house: any) => (
+                      <tr key={house.id} className="text-[10px] text-gray-600 border-b border-gray-50 hover:bg-gray-50 transition-colors group">
+                        {/* COD BL: Ahora es un link dinámico al detalle del House */}
+                        <td className="py-3 px-2 text-center font-bold">
+                          <Link 
+                            href={`/dashboard/bl-house/detalle/${house.id}`}
+                            className="text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+                          >
+                            {house.codigoBl}
+                          </Link>
+                        </td>
+                        
+                        {/* NAVIERA: Heredada del Viaje asociado al Master */}
+                        <td className="py-3 px-2 text-center uppercase font-medium">
+                          {blMaster.viaje?.naviera?.nombre || 'N/A'}
+                        </td>
+                        
+                        {/* EMBARCADOR: Datos propios del BL House */}
+                        <td className="py-3 px-2 text-center uppercase font-medium">
+                          {house.embarcador?.nombre || 'N/A'}
+                        </td>
+                        
+                        {/* CONSIGNATARIO: Datos propios del BL House */}
+                        <td className="py-3 px-2 text-center uppercase font-medium">
+                          {house.consignatario?.nombre || 'N/A'}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={4} className="py-20 text-center">
+                        <div className="flex flex-col items-center gap-2 opacity-20">
+                          <FileText size={32} />
+                          <p className="text-[10px] font-bold uppercase tracking-widest italic">Sin registros asociados</p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -128,10 +238,21 @@ export default function DetalleBLMaster({ blMaster }: any) {
         </div>
       </div>
 
+      {/* MODAL DE CREACIÓN */}
       <CrearEquipo 
         isOpen={isModalEquipoOpen} 
         onClose={() => setIsModalEquipoOpen(false)}
-        onSuccess={() => setShowEquiposCard(true)}
+        blMasterId={blMaster.id}
+        tipoEquipos={tipoEquipos}
+      />
+
+      {/* --- NUEVO MODAL DE CONFIRMACIÓN (SI/NO) --- */}
+      <ConfirmacionSiNo
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={handleAnularEquipo}
+        title="Anular Equipo"
+        message={`¿Estás seguro de que deseas anular el equipo ${equipoToDelete?.codigoEquipo}? Esta acción lo eliminará permanentemente del sistema.`}
       />
     </div>
   )

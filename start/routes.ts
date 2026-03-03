@@ -40,3 +40,21 @@ router.post('/dashboard/puertos', [PuertosController, 'store'])
 const EntidadesController = () => import('#controllers/entidades_controller')
 router.post('/dashboard/entidades', [EntidadesController, 'store'])
 router.post('/dashboard/consignatarios', [EntidadesController, 'storeConsignatario'])
+
+const EquiposController = () => import('#controllers/equipos_controller')
+router.post('/dashboard/equipos', [EquiposController, 'store'])
+router.delete('/dashboard/equipos/:id', [EquiposController, 'destroy'])
+
+router.get('/dashboard/bl-master/:id/crear-bl-house', [ViajesController, 'createBLHouse'])
+router.post('/dashboard/bl-house/store', [ViajesController, 'storeBLHouse'])
+
+router.get('/dashboard/bl-master/editar/:id', [ViajesController, 'editBLMaster'])
+router.patch('/dashboard/bl-master/update/:id', [ViajesController, 'updateBLMaster'])
+
+router.get('/dashboard/bl-house/detalle/:id', [ViajesController, 'showBLHouse'])
+
+router.get('/dashboard/bl-house/editar/:id', [ViajesController, 'editBLHouse'])
+router.patch('/dashboard/bl-house/update/:id', [ViajesController, 'updateBLHouse'])
+
+router.post('/dashboard/equipos/asignar', [EquiposController, 'asignarAHouse'])
+router.post('/dashboard/equipos/desasignar', [EquiposController, 'desasignarDeHouse'])

@@ -1,79 +1,102 @@
 import { useState } from 'react'
-import { FileText, Plus, Undo2 } from 'lucide-react'
-import { Link } from '@inertiajs/react'
-// Importamos los dos modales
+import { UserPlus, Save, Plus, FileText, Undo2 } from 'lucide-react'
+import { Link, useForm } from '@inertiajs/react'
 import ModalCrearEmbarcador from './CrearEmbarcador'
-import ModalCrearConsignatario from './CrearConsignatario' 
+import ModalCrearConsignatario from './CrearConsignatario'
 
-export default function CrearBLHouse() {
-  // Estados independientes para cada modal
-  const [isEmbarcadorModalOpen, setIsEmbarcadorModalOpen] = useState(false)
-  const [isConsignatarioModalOpen, setIsConsignatarioModalOpen] = useState(false) // <-- Nuevo estado
+export default function FormularioCrearBLHouse({ blMaster, entidades }: any) {
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isModalConsignatarioOpen, setIsModalConsignatarioOpen] = useState(false)
+  
+  const { data, setData, post, processing, errors } = useForm({
+    blMasterId: blMaster?.id,
+    codigoBl: '',
+    embarcadorId: '',
+    consignatarioId: '',
+    // Enviamos el ID para la BDD y el nombre solo para mostrarlo
+    puertoEmbarqueId: blMaster?.puertoEmbarqueId || '', 
+    puertoNombre: blMaster?.puerto?.nombre || '',
+    fechaAtraque: blMaster?.fechaAtraque || '', 
+    fechaFinOperaciones: blMaster?.fechaFinOperaciones || '',
+    referencia: '' 
+  })
+  
+  const labelStyle = "block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide"
+  const inputStyle = "w-full border border-gray-300 rounded-md px-4 py-2.5 bg-white shadow-sm outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 disabled:bg-gray-50 transition-all"
+  const selectStyle = "w-full border border-gray-300 rounded-md px-4 py-2.5 bg-white shadow-sm outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
+  const inheritedStyle = `${inputStyle} cursor-not-allowed font-semibold text-blue-600`
 
-  const labelStyle = "block text-sm font-bold text-gray-700 mb-2"
-  const inputStyle = "w-full border border-gray-200 rounded-md px-4 py-2 bg-white shadow-sm outline-none focus:ring-1 focus:ring-[#1d63b8] text-gray-700"
-  const selectStyle = "w-full border border-gray-200 rounded-md px-4 py-2 bg-white shadow-sm outline-none focus:ring-1 focus:ring-[#1d63b8] text-gray-400"
-  const disabledStyle = "w-full border border-gray-200 rounded-md px-4 py-2 bg-gray-100 shadow-sm text-gray-500 cursor-not-allowed"
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    post('/dashboard/bl-house/store')
+  }
 
   return (
-    <div className="w-full max-w-6xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200 font-sans">
-      {/* Encabezado centrado */}
-      <div className="bg-[#00a8a8] py-2.5 px-6 flex items-center justify-center text-white font-bold text-sm uppercase gap-2">
-        <FileText size={18} />
-        <h2>Nuevo BL House</h2>
+    <div className="w-full max-w-5xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200 font-sans text-gray-700">
+      <div className="bg-[#1d63b8] py-4 px-6 flex items-center justify-center gap-3 text-white">
+        <FileText size={26} strokeWidth={2.5} />
+        <h2 className="font-bold text-xl uppercase tracking-wider text-white">
+          Nuevo BL House - Master {blMaster?.codigoBl}
+        </h2>
       </div>
 
-      <div className="p-8 space-y-6">
-        {/* Fila 1 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-start">
-          <div><label className={labelStyle}>Codigo BL*</label><input type="text" className={inputStyle} /></div>
+      <form onSubmit={handleSubmit} className="p-8 space-y-7">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           <div>
-            <label className={labelStyle}>Embarcador*</label>
-            <div className="flex gap-4">
-              <select className={selectStyle}><option value="" disabled selected>Seleccione el Embarcador</option></select>
-              <button 
-                onClick={() => setIsEmbarcadorModalOpen(true)} // Abre modal embarcador
-                className="bg-[#1ebba3] text-white px-4 py-2 rounded-md font-bold hover:bg-[#17a08b] transition-all flex items-center gap-2 whitespace-nowrap shadow-sm text-xs"
-              >
-                <Plus size={16} /> Crear Embarcador
+            <label className={labelStyle}>Codigo BL *</label>
+            <input type="text" value={data.codigoBl} onChange={e => setData('codigoBl', e.target.value.toUpperCase())} className={`${inputStyle} ${errors.codigoBl ? 'border-red-500' : ''}`} required />
+          </div>
+          <div>
+            <label className={labelStyle}>Embarcador *</label>
+            <div className="flex gap-3">
+              <select className={selectStyle} value={data.embarcadorId} onChange={e => setData('embarcadorId', e.target.value)} required>
+                <option value="" disabled>Seleccione embarcador...</option>
+                {entidades?.filter((e: any) => e.tipoEntidad === 'EMBARCADOR').map((e: any) => (
+                  <option key={e.id} value={e.id}>{e.nombre}</option>
+                ))}
+              </select>
+              {/* BOTÓN BONITO IGUAL AL MASTER */}
+              <button type="button" onClick={() => setIsModalOpen(true)} className="bg-[#48bb78] text-white px-5 py-2.5 rounded-md font-bold hover:bg-green-600 transition-all flex items-center gap-2 whitespace-nowrap shadow-sm text-sm border-b-2 border-green-700 active:border-b-0">
+                <UserPlus size={20} /> <span>Crear Embarcador</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Fila 2: Consignatario conectado */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div><label className={labelStyle}>Puerto Embarque*</label><input type="text" value="VERACRUZ - MXVER" className={disabledStyle} readOnly /></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div><label className={labelStyle}>Puerto Embarque (Heredado)*</label><input type="text" value={data.puertoNombre} readOnly className={inheritedStyle} /></div>
           <div>
-            <label className={labelStyle}>Consignatario*</label>
-            <div className="flex gap-4">
-              <select className={selectStyle}><option value="" disabled selected>Seleccione el Consignatario</option></select>
-              {/* Botón conectado al nuevo modal */}
-              <button 
-                onClick={() => setIsConsignatarioModalOpen(true)} // <-- Abre modal consignatario
-                className="bg-[#1ebba3] text-white px-4 py-2 rounded-md font-bold hover:bg-[#17a08b] transition-all flex items-center gap-2 whitespace-nowrap shadow-sm text-xs"
-              >
-                <Plus size={16} /> Crear consignatario
+            <label className={labelStyle}>Consignatario *</label>
+            <div className="flex gap-3">
+              <select className={selectStyle} value={data.consignatarioId} onChange={e => setData('consignatarioId', e.target.value)} required>
+                <option value="" disabled>Seleccione consignatario...</option>
+                {entidades?.filter((e: any) => e.tipoEntidad === 'CONSIGNATARIO').map((e: any) => (
+                  <option key={e.id} value={e.id}>{e.nombre}</option>
+                ))}
+              </select>
+              {/* BOTÓN BONITO IGUAL AL MASTER */}
+              <button type="button" onClick={() => setIsModalConsignatarioOpen(true)} className="bg-[#48bb78] text-white px-5 py-2.5 rounded-md font-bold hover:bg-green-600 transition-all flex items-center gap-2 whitespace-nowrap shadow-sm text-sm border-b-2 border-green-700 active:border-b-0">
+                <Plus size={20} /> <span>Crear Consignatario</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Resto del formulario (Fechas, Referencia, Botones inferiores) sin cambios... */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div><label className={labelStyle}>Fecha de Atraque*</label><input type="date" className={inputStyle} /></div>
-          <div><label className={labelStyle}>Fecha Fin de Operaciones*</label><input type="date" className={inputStyle} /></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div><label className={labelStyle}>Fecha de Atraque (Heredado)*</label><input type="date" value={data.fechaAtraque} readOnly className={inheritedStyle} /></div>
+          <div><label className={labelStyle}>Fecha Fin de Operaciones (Heredado)*</label><input type="date" value={data.fechaFinOperaciones} readOnly className={inheritedStyle} /></div>
         </div>
-        <div><label className={labelStyle}>Referencia</label><input type="text" className={inputStyle} /></div>
-        <div className="flex justify-center items-center gap-64 pt-6">
-          <Link href="/dashboard/viaje/detalle/blmaster" className="bg-[#1d63b8] text-white px-8 py-2.5 rounded-md font-bold hover:bg-blue-700 transition-all shadow-md flex items-center gap-2"><Undo2 size={18} /> Volver al BL Master</Link>
-          <button className="bg-[#1d63b8] text-white px-10 py-2.5 rounded-md font-bold hover:bg-blue-700 transition-all shadow-md flex items-center gap-2"><FileText size={18} /> Crear BL</button>
-        </div>
-      </div>
 
-      {/* Renderizado de ambos modales */}
-      <ModalCrearEmbarcador isOpen={isEmbarcadorModalOpen} onClose={() => setIsEmbarcadorModalOpen(false)} />
-      <ModalCrearConsignatario isOpen={isConsignatarioModalOpen} onClose={() => setIsConsignatarioModalOpen(false)} />
+        <div><label className={labelStyle}>Referencia</label><input type="text" value={data.referencia} onChange={e => setData('referencia', e.target.value)} className={`${inputStyle} font-mono text-xs bg-gray-50`} /></div>
+
+        <div className="pt-4 flex justify-between items-center px-16">
+          <Link href={`/dashboard/bl-master/detalle/${blMaster?.id}`} className="bg-gray-500 text-white px-10 py-3 rounded-xl font-bold hover:bg-gray-600 transition-all shadow-md flex items-center gap-2 uppercase text-sm"><Undo2 size={20} /> Volver al BL Master</Link>
+          <button type="submit" disabled={processing} className="bg-[#1d63b8] text-white px-12 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all shadow-md flex items-center gap-2 uppercase text-sm border-b-4 border-blue-900 active:border-b-0 disabled:opacity-50"><Save size={20} /> {processing ? 'Guardando...' : 'Crear BL House'}</button>
+        </div>
+      </form>
+
+      <ModalCrearEmbarcador isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      <ModalCrearConsignatario isOpen={isModalConsignatarioOpen} onClose={() => setIsModalConsignatarioOpen(false)} />
     </div>
   )
 }
