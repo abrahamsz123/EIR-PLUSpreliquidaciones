@@ -58,3 +58,7 @@ router.patch('/dashboard/bl-house/update/:id', [ViajesController, 'updateBLHouse
 
 router.post('/dashboard/equipos/asignar', [EquiposController, 'asignarAHouse'])
 router.post('/dashboard/equipos/desasignar', [EquiposController, 'desasignarDeHouse'])
+
+router.get('/dashboard/equipos', [EquiposController, 'index'])
+
+router.get('/dashboard/equipos/detalle/:id', [EquiposController, 'show'])

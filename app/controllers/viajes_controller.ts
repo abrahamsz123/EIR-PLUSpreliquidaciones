@@ -288,6 +288,8 @@ public async updateBLMaster({ params, request, response, session }: HttpContext)
       .where('id', params.id)
       .preload('creador')
       .preload('puerto')
+      .preload('embarcador') 
+      .preload('consignatario')
       .preload('master', (m) => {
         m.preload('viaje', (v) => v.preload('naviera'))
         m.preload('equipos', (q) => q.whereNull('bl_house_id')) // Lista Izquierda (Libres)

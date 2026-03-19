@@ -86,4 +86,31 @@ export default class EquiposController {
 
     return response.redirect().back()
   }
+
+  public async index({ inertia }: HttpContext) {
+  const equipos = await Equipo.query()
+    .preload('tipoEquipo')
+    .preload('house') 
+    .preload('master')
+    .preload('creador') // <-- ESTO TRAE EL NOMBRE REAL DEL USUARIO DESDE LA BDD
+    .orderBy('codigo_equipo', 'asc')
+
+  return inertia.render('BuscarEquipoPage', { 
+    equipos: equipos.map(e => e.toJSON())
+  })
+  }
+
+  public async show({ params, inertia }: HttpContext) {
+  const equipo = await Equipo.query()
+    .where('id', params.id)
+    .preload('tipoEquipo')
+    .preload('creador')
+    .preload('master')
+    .preload('house')
+    .firstOrFail()
+
+  return inertia.render('DetalleEquipoPage', { 
+    equipo: equipo.toJSON() 
+  })
+}
 }

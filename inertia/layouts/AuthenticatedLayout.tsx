@@ -2,45 +2,109 @@ import { useState, ReactNode } from 'react'
 import { Link, usePage, router } from '@inertiajs/react'
 import { 
   Home, Search, Users, FileText, Package, CreditCard, 
-  DollarSign, Unlock, ChevronDown, Menu, ChevronRight, LogOut, Mail 
+  DollarSign, Unlock, ChevronDown, Menu, ChevronRight, LogOut, Mail,
+  FileSearch, FilePlus2 // Iconos corregidos para evitar errores
 } from 'lucide-react'
+
+// Definimos interfaces para que TypeScript no marque error al leer propiedades
+interface SubItem {
+  name: string;
+  href?: string;
+  icon: ReactNode;
+  activePaths?: string[]; // Para rutas "hermanas" que activen este item
+  childItems?: { name: string; href: string; icon: ReactNode }[];
+}
+
+interface MenuItem {
+  name: string;
+  href?: string;
+  icon: ReactNode;
+  activePaths?: string[];
+  subItems?: SubItem[];
+}
 
 export default function AuthenticatedLayout({ children }: { children: ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null)
+  const [expandedSubMenu, setExpandedSubMenu] = useState<string | null>(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false) 
   
-  // Extraemos los datos compartidos por el middleware
   const { url, props } = usePage<any>()
   const user = props.auth?.user 
 
-  const handleLogout = () => {
-    // Llama al controlador de sesión para destruir la cookie
-    router.post('/logout')
+  const handleLogout = () => router.post('/logout')
+
+  // --- LÓGICA DE ACTIVACIÓN MEJORADA ---
+  const isRouteActive = (href: string | undefined, activePaths: string[] = []) => {
+    if (!href || href === '#') {
+      return activePaths.some(path => url.startsWith(path))
+    }
+    
+    // Si es Home, exigimos match exacto
+    if (href === '/dashboard') return url === '/dashboard'
+    
+    // Para el resto, revisamos el href principal y sus rutas alternativas (Master/House)
+    const pathsToCheck = [href, ...activePaths]
+    return pathsToCheck.some(path => url.startsWith(path))
   }
 
-  const menuItems = [
+  const isSectionActive = (item: MenuItem) => {
+    if (isRouteActive(item.href, item.activePaths)) return true
+    return item.subItems?.some(sub => 
+      isRouteActive(sub.href, sub.activePaths) || 
+      sub.childItems?.some(child => isRouteActive(child.href))
+    )
+  }
+
+  // --- MENU ITEMS CON RUTAS DINÁMICAS ---
+  const menuItems: MenuItem[] = [
     { name: 'Home', href: '/dashboard', icon: <Home size={20} /> },
     { name: 'Explorer', href: '#', icon: <Search size={20} /> },
     { name: 'Entidad', href: '#', icon: <Users size={20} /> },
     { 
       name: 'BL', 
       icon: <FileText size={20} />,
+      activePaths: ['/dashboard/bl-master', '/dashboard/bl-house'], // Mantiene el menú BL prendido
       subItems: [
-        { name: 'Viaje', href: '/dashboard/viaje', icon: <Search size={16} /> },
+        { 
+          name: 'Viaje', 
+          href: '/dashboard/viaje', 
+          icon: <Search size={16} />,
+          activePaths: ['/dashboard/bl-master', '/dashboard/bl-house'] // Mantiene la opción Viaje prendida
+        },
         { name: 'BL', href: '#', icon: <Search size={16} /> },
         { name: 'Buque', href: '#', icon: <Search size={16} /> },
       ]
     },
-    { name: 'Equipos', href: '#', icon: <Package size={20} /> },
-    { name: 'Facturacion', href: '#', icon: <CreditCard size={20} /> },
+    { 
+      name: 'Equipos', 
+      icon: <Package size={20} />,
+      subItems: [
+        { 
+          name: 'Buscar', 
+          href: '/dashboard/equipos', // CAMBIO: Antes decía '#'
+          icon: <Search size={16} /> }]
+    },
+    { 
+      name: 'Facturacion', 
+      icon: <CreditCard size={20} />,
+      subItems: [
+        { 
+          name: 'Preliquidacion', 
+          icon: <DollarSign size={16} />,
+          childItems: [
+            { name: 'Busqueda', href: '/dashboard/preliqui/busqueda', icon: <FileSearch size={14} /> },
+            { name: 'Preliquidar', href: '/dashboard/preliqui/crear', icon: <FilePlus2 size={14} /> },
+          ]
+        },
+      ]
+    },
     { name: 'Cobranza', href: '#', icon: <DollarSign size={20} /> },
     { name: 'Liberaciones', href: '#', icon: <Unlock size={20} /> },
   ]
 
   return (
     <div className="h-screen flex flex-col font-sans overflow-hidden bg-[#dce7e9]">
-      {/* Header Superior */}
       <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 shadow-sm z-50 w-full flex-shrink-0">
         <div className="flex items-center">
           <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 rounded-md text-gray-500 hover:bg-gray-100 mr-4 transition-colors">
@@ -48,50 +112,21 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
           </button>
           <img src="/logo.jpg" alt="EIR PLUS" className="h-10 w-auto" />
         </div>
-
-        {/* Sección de Usuario Derecha */}
         <div className="relative">
-          <button 
-            onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="flex items-center space-x-3 bg-gray-50 hover:bg-gray-100 px-4 py-1.5 rounded-full border border-gray-200 transition-all focus:outline-none"
-          >
-            <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center border border-indigo-200 text-indigo-600">
-              <Users size={16} />
-            </div>
-            {/* Muestra el nombre real de la base de datos */}
-            <span className="text-xs font-bold text-gray-700 uppercase tracking-tight">
-              {user?.nombre}
-            </span>
-            <ChevronDown size={14} className={`text-gray-400 transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`} />
+          <button onClick={() => setIsProfileOpen(!isProfileOpen)} className="flex items-center space-x-3 bg-gray-50 hover:bg-gray-100 px-4 py-1.5 rounded-full border border-gray-200 transition-all focus:outline-none">
+            <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center border border-indigo-200 text-indigo-600"><Users size={16} /></div>
+            <span className="text-xs font-bold text-gray-700 uppercase tracking-tight">{user?.nombre}</span>
+            <ChevronDown size={14} className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
           </button>
-
-          {/* Menú Desplegable */}
           {isProfileOpen && (
             <>
-              {/* Overlay transparente para cerrar al hacer clic fuera */}
               <div className="fixed inset-0 z-10" onClick={() => setIsProfileOpen(false)}></div>
-              
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-gray-100 py-2 z-20 overflow-hidden transform origin-top-right transition-all animate-in fade-in zoom-in duration-200">
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-gray-100 py-2 z-20 animate-in fade-in zoom-in duration-200">
                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/50">
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Sesión activa</p>
-                  
-                  {/* Nombre y Correo Automáticos */}
                   <p className="text-sm font-extrabold text-gray-800 truncate leading-tight">{user?.nombre}</p>
-                  <div className="flex items-center mt-1.5 text-gray-500">
-                    <Mail size={12} className="mr-2 flex-shrink-0" />
-                    <p className="text-xs truncate">{user?.correo}</p> 
-                  </div>
+                  <div className="flex items-center mt-1.5 text-gray-500"><Mail size={12} className="mr-2 flex-shrink-0" /><p className="text-xs truncate">{user?.correo}</p></div>
                 </div>
-                
-                <div className="py-1">
-                  <button 
-                    onClick={handleLogout}
-                    className="w-full flex items-center px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors font-bold"
-                  >
-                    <LogOut size={16} className="mr-3" />
-                    Cerrar Sesión
-                  </button>
-                </div>
+                <div className="py-1"><button onClick={handleLogout} className="w-full flex items-center px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors font-bold"><LogOut size={16} className="mr-3" /> Cerrar Sesión</button></div>
               </div>
             </>
           )}
@@ -99,34 +134,53 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Barra Lateral (Sidebar) */}
         <aside className={`bg-[#132c3c] text-white flex flex-col shadow-lg transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-20'}`}>
-          <nav className="flex-1 py-6 overflow-y-auto overflow-x-hidden text-gray-300">
+          <nav className="flex-1 py-6 overflow-y-auto overflow-x-hidden text-gray-300 custom-scrollbar">
             {menuItems.map((item) => {
-              const hasSubItems = !!item.subItems
-              const isExpanded = expandedMenu === item.name
-              const isChildActive = item.subItems?.some(sub => url.startsWith(sub.href) && sub.href !== '#')
-
+              const isActive = isSectionActive(item)
               return (
                 <div key={item.name} className="flex flex-col">
-                  {hasSubItems ? (
-                    <button onClick={() => setExpandedMenu(isExpanded ? null : item.name)} className={`w-full flex items-center py-3 text-sm font-medium transition-all border-l-4 ${isChildActive ? 'border-red-500 bg-[#1a3a4f] text-white' : 'border-transparent'} ${isSidebarOpen ? 'px-6' : 'px-2 justify-center'}`}>
+                  {item.subItems ? (
+                    <button onClick={() => setExpandedMenu(expandedMenu === item.name ? null : item.name)} className={`w-full flex items-center py-3 text-sm font-medium transition-all border-l-4 ${isActive ? 'border-red-500 bg-[#1a3a4f] text-white font-bold' : 'border-transparent hover:bg-[#1a3a4f]/50'} ${isSidebarOpen ? 'px-6' : 'px-2 justify-center'}`}>
                       <span className={`${isSidebarOpen ? 'mr-3' : ''}`}>{item.icon}</span>
-                      {isSidebarOpen && <div className="flex flex-1 items-center justify-between"><span>{item.name}</span><ChevronRight size={14} className={isExpanded ? 'rotate-90 transition-transform' : 'transition-transform'} /></div>}
+                      {isSidebarOpen && <div className="flex flex-1 items-center justify-between"><span>{item.name}</span><ChevronRight size={14} className={expandedMenu === item.name ? 'rotate-90 transition-transform' : ''} /></div>}
                     </button>
                   ) : (
-                    <Link href={item.href} className={`w-full flex items-center py-3 text-sm font-medium border-l-4 ${url === item.href ? 'border-red-500 bg-[#1a3a4f] text-white' : 'border-transparent hover:bg-[#1a3a4f]'} ${isSidebarOpen ? 'px-6' : 'px-2 justify-center'}`}>
+                    <Link href={item.href || '#'} className={`w-full flex items-center py-3 text-sm font-medium border-l-4 ${isRouteActive(item.href) ? 'border-red-500 bg-[#1a3a4f] text-white font-bold' : 'border-transparent hover:bg-[#1a3a4f]'} ${isSidebarOpen ? 'px-6' : 'px-2 justify-center'}`}>
                       <span className={`${isSidebarOpen ? 'mr-3' : ''}`}>{item.icon}</span>
                       {isSidebarOpen && <span>{item.name}</span>}
                     </Link>
                   )}
-                  {hasSubItems && isExpanded && isSidebarOpen && (
-                    <div className="bg-[#0e212d] py-2">
-                      {item.subItems?.map((sub) => (
-                        <Link key={sub.name} href={sub.href} className={`w-full flex items-center pl-14 py-2 text-xs font-medium transition-colors ${url.startsWith(sub.href) && sub.href !== '#' ? 'text-red-500 font-bold' : 'text-gray-400 hover:text-red-400'}`}>
-                          <span className="mr-3">{sub.icon}</span>{sub.name}
-                        </Link>
-                      ))}
+                  {item.subItems && expandedMenu === item.name && isSidebarOpen && (
+                    <div className="bg-[#0e212d] py-1">
+                      {item.subItems.map((sub) => {
+                        const subIsActive = isRouteActive(sub.href, sub.activePaths) || sub.childItems?.some(c => isRouteActive(c.href))
+                        return (
+                          <div key={sub.name}>
+                            {sub.childItems ? (
+                              <>
+                                <button onClick={() => setExpandedSubMenu(expandedSubMenu === sub.name ? null : sub.name)} className={`w-full flex items-center pl-10 pr-4 py-2 text-xs font-medium transition-colors ${subIsActive ? 'text-red-500 font-bold' : 'text-gray-400 hover:text-white'}`}>
+                                  <span className="mr-3">{sub.icon}</span><span className="flex-1 text-left">{sub.name}</span>
+                                  <ChevronDown size={12} className={expandedSubMenu === sub.name ? 'rotate-180 transition-transform' : ''} />
+                                </button>
+                                {expandedSubMenu === sub.name && (
+                                  <div className="bg-[#0a1821] py-1 border-l border-gray-700 ml-12">
+                                    {sub.childItems.map((child) => (
+                                      <Link key={child.name} href={child.href} className={`w-full flex items-center pl-6 py-2 text-[11px] font-medium transition-colors ${isRouteActive(child.href) ? 'text-red-500 font-bold' : 'text-gray-500 hover:text-red-400'}`}>
+                                        <span className="mr-3">{child.icon}</span>{child.name}
+                                      </Link>
+                                    ))}
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <Link href={sub.href || '#'} className={`w-full flex items-center pl-10 py-2 text-xs font-medium transition-colors ${subIsActive ? 'text-red-500 font-bold' : 'text-gray-400 hover:text-white'}`}>
+                                <span className="mr-3">{sub.icon}</span>{sub.name}
+                              </Link>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -134,8 +188,6 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
             })}
           </nav>
         </aside>
-
-        {/* Contenido Principal */}
         <main className="flex-1 overflow-y-auto p-8">{children}</main>
       </div>
     </div>

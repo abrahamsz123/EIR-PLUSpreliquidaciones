@@ -19,7 +19,7 @@ export default class EntidadesController {
     await Entidad.create({
       nombre: nombreMayuscula,
       tipoEntidad: data.tipoEntidad || 'EMBARCADOR',
-      tipoPersona: 'Jurídica',
+      tipoPersona: 'J',
       rif: `J-${Math.floor(Math.random() * 100000000)}`,
       statusPago: 'Solvente',
       contribuyenteEspecial: false
