@@ -15,6 +15,10 @@ export default class extends BaseSeeder {
       { nombre: '20 FOOT FLAT RACK', siglas: '20FR' },
       { nombre: '40 FOOT FLAT RACK', siglas: '40FR' },
       { nombre: '45 FOOT HIGH CUBE', siglas: '45HC' },
+
+      // --- LOS "NUEVOS" DEL EXCEL (Hapag Lloyd / 808) ---
+      { nombre: '20 FOOT STANDARD', siglas: '20ST' }, // El Excel lo llama ST
+      { nombre: '40 FOOT HIGH CUBE (HQ)', siglas: '40HQ' }, // El Excel lo llama HQ
     ])
   }
 }

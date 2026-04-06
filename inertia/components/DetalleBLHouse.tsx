@@ -1,30 +1,47 @@
 import { useState } from 'react'
-import { FileText, Settings, Anchor, PencilLine, Plus, Book } from 'lucide-react'
+import { 
+  FileText, Settings, Anchor, PencilLine, Plus, Book, 
+  FileSignature, DollarSign, Package 
+} from 'lucide-react'
 import { Link } from '@inertiajs/react'
 import AsignarEquiposModal from './AsignarEquipos' 
+import AsignarContratoModal from './AsignarContrato' 
+import DetalleGastosBL from './DetalleGastosBL' 
+// --- 1. IMPORTAR EL NUEVO MODAL ---
+import VerCondicionesPorEquipoModal from './VerCondicionesPorEquipo'
 
-// RECIBIMOS las dos listas como props
-export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsignados }: any) {
+export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsignados, contratosCompatibles }: any) {
+  // --- ESTADOS EXISTENTES ---
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isAsignarModalOpen, setIsAsignarModalOpen] = useState(false)
+  const [isContractMenuOpen, setIsContractMenuOpen] = useState(false)
+  const [isAsignarContratoOpen, setIsAsignarContratoOpen] = useState(false)
+  const [isDetalleGastosOpen, setIsDetalleGastosOpen] = useState(false)
+
+  // --- 2. NUEVO ESTADO PARA EL MODAL POR EQUIPO ---
+  const [isVerPorEquipoOpen, setIsVerPorEquipoOpen] = useState(false)
 
   const labelStyle = "text-gray-500 font-bold text-[10px] uppercase tracking-widest mb-1"
   const valueStyle = "text-gray-700 font-medium text-sm min-h-[1.25rem] uppercase"
+  const emptyValueStyle = "text-gray-400 font-medium text-sm italic"
+
+  // Variable de apoyo para el contrato vinculado
+  const contrato = blHouse.contrato
 
   return (
-    <>
+    <div className="space-y-6">
+      
+      {/* CUADRO 1: INFORMACIÓN GENERAL (SIN CAMBIOS) ... contenido idéntico ... */}
       <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden text-gray-700 font-sans relative">
         <div className="bg-[#5192ca] py-2.5 px-6 flex justify-between items-center text-white relative">
           <div className="flex items-center gap-2">
             <FileText size={18} />
             <h1 className="font-bold text-sm uppercase tracking-wide">BL House - {blHouse.codigoBl}</h1>
           </div>
-
           <div className="relative">
             <button onClick={() => setIsMenuOpen(!isMenuOpen)} className={`p-1 rounded-md transition-colors ${isMenuOpen ? 'bg-white/20' : 'hover:bg-white/10'}`}>
               <Settings size={18} className={`transition-transform duration-300 ${isMenuOpen ? 'rotate-90' : ''}`} />
             </button>
-
             {isMenuOpen && (
               <div className="absolute right-0 mt-2 w-64 bg-white rounded-md shadow-xl border border-gray-200 z-50 py-1 text-gray-700">
                 <Link href={`/dashboard/viaje/detalle/${blHouse.master?.viajeId}`} className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 border-b border-gray-50" onClick={() => setIsMenuOpen(false)}>
@@ -43,7 +60,7 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
             )}
           </div>
         </div>
-
+        {/* ... contenido grid idéntico ... */}
         <div className="p-8 grid grid-cols-2 gap-x-12 gap-y-6">
           <div><p className={labelStyle}>Fecha Atraque</p><p className={valueStyle}>{blHouse.fechaAtraque}</p></div>
           <div><p className={labelStyle}>Fecha Fin Operaciones</p><p className={valueStyle}>{blHouse.fechaFinOperaciones}</p></div>
@@ -57,19 +74,81 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
           <div><p className={labelStyle}>Creador</p><p className={valueStyle}>{blHouse.creador?.nombre}</p></div>
           <div className="col-span-2 pt-4 border-t border-gray-50">
             <p className={labelStyle}>Consolidador (NVOCC)</p>
-            <p className="text-gray-600 font-medium text-sm uppercase mt-1">DHL GLOBAL FORWARDING DE VENEZUELA, C.A.</p>
+            <p className="text-gray-600 font-medium text-sm uppercase mt-1">{blHouse.consolidador?.nombre || '[SIN CONSOLIDADOR ASIGNADO]'}</p>
           </div>
         </div>
       </div>
 
-      {/* CORRECCIÓN: Pasamos los nombres de props exactos que espera el modal */}
-      <AsignarEquiposModal 
-        isOpen={isAsignarModalOpen} 
-        onClose={() => setIsAsignarModalOpen(false)} 
-        blHouseId={blHouse.id}
-        equiposDisponibles={equiposDisponibles} 
-        equiposAsignados={equiposAsignados}
+      {/* CUADRO 2: CONDICIONES BL */}
+      <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden text-gray-700 font-sans mt-6">
+        <div className="bg-[#4ebccf] py-2 px-6 flex justify-between items-center text-white relative">
+          <div className="flex items-center gap-2">
+            <h2 className="font-bold text-sm uppercase tracking-wide">Condiciones BL</h2>
+          </div>
+          <div className="relative">
+            <button onClick={() => setIsContractMenuOpen(!isContractMenuOpen)} className={`p-1 rounded-md transition-colors ${isContractMenuOpen ? 'bg-white/20' : 'hover:bg-white/10'}`}>
+              <Settings size={18} className={`transition-transform duration-300 ${isContractMenuOpen ? 'rotate-90' : ''}`} />
+            </button>
+            {isContractMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-md shadow-xl border border-gray-200 z-50 py-1 text-gray-700">
+                <button 
+                  onClick={() => { setIsContractMenuOpen(false); if(contrato) setIsDetalleGastosOpen(true); }}
+                  disabled={!contrato}
+                  className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 border-b border-gray-50 disabled:opacity-50"
+                >
+                  <DollarSign size={16} className="mr-3 text-gray-400" /> <span className="font-medium">Ver Detalles de Gastos a Nivel BL</span>
+                </button>
+                {/* --- 3. ACTIVAR EL BOTÓN POR TIPO DE EQUIPO --- */}
+                <button 
+                  onClick={() => { setIsContractMenuOpen(false); if(contrato) setIsVerPorEquipoOpen(true); }}
+                  disabled={!contrato}
+                  className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 border-b border-gray-50 disabled:opacity-50"
+                >
+                  <Package size={16} className="mr-3 text-gray-400" /> <span className="font-medium">Ver Condiciones BL por Tipo de Equipo</span>
+                </button>
+                <button 
+                  onClick={() => { setIsContractMenuOpen(false); setIsAsignarContratoOpen(true); }} 
+                  className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors group"
+                >
+                  <FileSignature size={16} className="mr-3 text-gray-400 group-hover:text-blue-500" /> 
+                  <span className="font-medium">Asignar Contrato</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+        {/* ... CONTENIDO DE LA TABLA (SIN CAMBIOS) ... content idéntico ... */}
+        <div className="p-8 space-y-8">
+          <div className="grid grid-cols-4 gap-6">
+            <div><p className={labelStyle}>Nombre Contrato</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.nombreContrato || '---'}</p></div>
+            <div><p className={labelStyle}>#Contrato</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.numeroContrato || '---'}</p></div>
+            <div><p className={labelStyle}>Referencia</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.referencia || '---'}</p></div>
+            <div><p className={labelStyle}>Día Inicio Demora</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato ? contrato.diaInicio : '---'}</p></div>
+          </div>
+          <div className="grid grid-cols-3 gap-6">
+            <div><p className={labelStyle}>Seguro Contenedor</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato ? (contrato.haySeguro ? 'SÍ' : 'NO') : '---'}</p></div>
+            <div><p className={labelStyle}>Deposito Garantía</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato ? (contrato.hayDeposito ? 'SÍ' : 'NO') : '---'}</p></div>
+            <div><p className={labelStyle}>Recovery Fee</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato ? (contrato.hayRecoveryFee ? 'SÍ' : 'NO') : '---'}</p></div>
+          </div>
+          <div className="grid grid-cols-3 gap-6">
+            <div><p className={labelStyle}>Grupo de Gastos a Nivel de BL</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.grupoGasto?.nombre || '---'}</p></div>
+            <div><p className={labelStyle}>Calculo Demora</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.calculoDemora || '---'}</p></div>
+            <div><p className={labelStyle}>Moneda</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.moneda || '---'}</p></div>
+          </div>
+        </div>
+      </div>
+
+      {/* --- MODALES (NO SE CAMBIÓ NADA DE LOS EXISTENTES) --- */}
+      <AsignarEquiposModal isOpen={isAsignarModalOpen} onClose={() => setIsAsignarModalOpen(false)} blHouseId={blHouse.id} equiposDisponibles={equiposDisponibles} equiposAsignados={equiposAsignados} />
+      <AsignarContratoModal isOpen={isAsignarContratoOpen} onClose={() => setIsAsignarContratoOpen(false)} houseId={blHouse.id} currentContratoId={blHouse.contratoId} contratos={contratosCompatibles} />
+      <DetalleGastosBL isOpen={isDetalleGastosOpen} onClose={() => setIsDetalleGastosOpen(false)} contrato={contrato} />
+      
+      {/* --- 4. RENDERIZAR EL NUEVO MODAL POR EQUIPO --- */}
+      <VerCondicionesPorEquipoModal 
+        isOpen={isVerPorEquipoOpen} 
+        onClose={() => setIsVerPorEquipoOpen(false)} 
+        contrato={contrato} 
       />
-    </>
+    </div>
   )
 }

@@ -5,32 +5,15 @@ export default class extends BaseSchema {
 
   public async up() {
     this.schema.createTable(this.tableName, (table) => {
-      table.increments('id').primary() // id integer [pk, increment]
+      table.increments('id').primary()
+      table.integer('grupo_gastos_id').unsigned().references('id').inTable('grupos_gastos').onDelete('CASCADE')
       
-      // Relaciones (Foreign Keys) configuradas según tu diseño [null]
-      table
-        .integer('grupo_gastos_id')
-        .unsigned()
-        .references('id')
-        .inTable('grupos_gastos')
-        .nullable()
-        .onDelete('SET NULL')
+      table.string('concepto').notNullable()
+      table.decimal('monto', 15, 2).notNullable()
+      table.decimal('iva', 15, 2).defaultTo(0)
+      table.string('periodicidad') 
+      table.string('moneda')
 
-      table
-        .integer('bl_house_id')
-        .unsigned()
-        .references('id')
-        .inTable('bl_houses')
-        .nullable()
-        .onDelete('CASCADE')
-
-      // Datos financieros
-      table.string('concepto').notNullable() // concepto varchar
-      table.decimal('monto', 15, 2).notNullable() // monto decimal (15 dígitos, 2 decimales)
-      table.decimal('iva', 15, 2).defaultTo(0) // iva decimal
-      table.string('periodicidad') // periodicidad varchar
-      table.string('moneda') // moneda varchar (Ej: USD o BS)
-      
       table.timestamp('created_at')
       table.timestamp('updated_at')
     })

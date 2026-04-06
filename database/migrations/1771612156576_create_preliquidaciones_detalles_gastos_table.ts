@@ -8,7 +8,7 @@ export default class extends BaseSchema {
       table.increments('id').primary()
       
       table
-        .integer('preliquidación_id')
+        .integer('preliquidacion_id')
         .unsigned()
         .references('id')
         .inTable('preliquidaciones')

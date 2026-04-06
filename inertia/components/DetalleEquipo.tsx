@@ -30,11 +30,11 @@ export default function DetalleEquipo({ equipo }: any) {
           </div>
           <div>
             <p className={labelStyle}>Ultima Facturacion</p>
-            <p className={valueStyle}>{equipo.facturadoAt || '08-11-2025'}</p>
+            <p className={valueStyle}>{equipo.facturadoAt}</p>
           </div>
           <div>
             <p className={labelStyle}>Dias Extra</p>
-            <p className={valueStyle}>{equipo.diasExtra || '0'}</p>
+            <p className={valueStyle}>{equipo.diasExtra}</p>
           </div>
         </div>
 

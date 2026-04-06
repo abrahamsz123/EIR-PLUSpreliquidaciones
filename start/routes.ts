@@ -62,3 +62,6 @@ router.post('/dashboard/equipos/desasignar', [EquiposController, 'desasignarDeHo
 router.get('/dashboard/equipos', [EquiposController, 'index'])
 
 router.get('/dashboard/equipos/detalle/:id', [EquiposController, 'show'])
+router.post('/dashboard/consolidador/store', [EntidadesController, 'storeConsolidador'])
+
+router.post('/dashboard/bl-house/asignar-contrato', [ViajesController, 'asignarContrato'])

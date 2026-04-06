@@ -7,6 +7,7 @@ import BlMaster from '#models/bl_master'
 import type { HttpContext } from '@adonisjs/core/http'
 import TipoEquipo from '#models/tipo_equipo' 
 import BlHouse from '#models/bl_house'
+import Contrato from '#models/contrato'
 
 export default class ViajesController {
 
@@ -212,12 +213,12 @@ public async storeBLHouse({ request, response, auth, session }: HttpContext) {
     return response.redirect().back()
   }
 
-  // Creamos el registro capturando la instancia para obtener el ID
   const house = await BlHouse.create({
     blMasterId: data.blMasterId,
     usuarioId: auth.user!.id,
     embarcadorId: data.embarcadorId,
     consignatarioId: data.consignatarioId,
+    consolidadorId: data.consolidadorId, // <--- ESTA ES LA LÍNEA NUEVA
     codigoBl: codigoLimpio,
     puertoEmbarqueId: data.puertoEmbarqueId, 
     fechaAtraque: data.fechaAtraque,
@@ -227,7 +228,6 @@ public async storeBLHouse({ request, response, auth, session }: HttpContext) {
     condicionPago: 'PREPAID'
   })
 
-  // REDIRECCIÓN: Ahora te lleva directo al House
   return response.redirect().toPath(`/dashboard/bl-house/detalle/${house.id}`)
 }
 
@@ -284,25 +284,54 @@ public async updateBLMaster({ params, request, response, session }: HttpContext)
   }
 
   public async showBLHouse({ params, inertia }: HttpContext) {
-    const house = await BlHouse.query()
-      .where('id', params.id)
-      .preload('creador')
-      .preload('puerto')
-      .preload('embarcador') 
-      .preload('consignatario')
-      .preload('master', (m) => {
-        m.preload('viaje', (v) => v.preload('naviera'))
-        m.preload('equipos', (q) => q.whereNull('bl_house_id')) // Lista Izquierda (Libres)
+  const house = await BlHouse.query()
+    .where('id', params.id)
+    .preload('creador')
+    .preload('puerto')
+    .preload('embarcador') 
+    .preload('consignatario')
+    .preload('consolidador')
+    // --- ACTUALIZACIÓN PROFUNDA DE RELACIONES DEL CONTRATO ---
+    .preload('contrato', (c) => {
+      // 1. Grupo y Detalles de Gastos a Nivel de BL (Ya lo hacíamos)
+      c.preload('grupoGasto', (g) => g.preload('detalles')) 
+      
+      // 2. NUEVO: Condiciones y Gastos por Tipo de Equipo
+      c.preload('condicionesEquipo', (ce) => {
+        ce.preload('tipoEquipo')
+        ce.preload('grupoGasto', (g) => g.preload('detalles'))
       })
-      .preload('equipos') // Lista Derecha (Ya asignados) - YA NO DEBE ESTAR EN ROJO
-      .firstOrFail()
-
-    return inertia.render('DetalleBLHousePage', { 
-      blHouse: house.toJSON(),
-      equiposDisponibles: house.master.equipos.map(e => e.toJSON()),
-      equiposAsignados: house.equipos.map(e => e.toJSON())
+    }) 
+    .preload('master', (m) => {
+      m.preload('viaje', (v) => v.preload('naviera'))
+      m.preload('equipos', (q) => q.whereNull('bl_house_id'))
     })
-  }
+    .preload('equipos')
+    .firstOrFail()
+
+  const contratosCompatibles = await Contrato.query()
+    .where('naviera_id', house.master.viaje.navieraId)
+    .where('consolidador_id', house.consolidadorId)
+    .orderBy('nombre_contrato', 'asc')
+
+  return inertia.render('DetalleBLHousePage', { 
+    blHouse: house.toJSON(),
+    equiposDisponibles: house.master.equipos.map(e => e.toJSON()),
+    equiposAsignados: house.equipos.map(e => e.toJSON()),
+    contratosCompatibles: contratosCompatibles.map(c => c.toJSON())
+  })
+}
+
+  public async asignarContrato({ request, response, session }: HttpContext) {
+  const data = request.only(['houseId', 'contratoId'])
+  
+  const house = await BlHouse.findOrFail(data.houseId)
+  house.contratoId = data.contratoId
+  await house.save()
+
+  session.flash('success', 'Contrato vinculado correctamente al BL House.')
+  return response.redirect().back()
+}
 
   public async editBLHouse({ params, inertia }: HttpContext) {
   // 1. Buscamos el BL House con sus relaciones para rellenar el formulario
@@ -337,11 +366,12 @@ public async updateBLHouse({ params, request, response, session }: HttpContext) 
     return response.redirect().back()
   }
 
-  // Actualizamos solo los campos permitidos (No los heredados)
+  // Actualizamos incluyendo el consolidadorId
   house.merge({
     codigoBl: codigoLimpio,
     embarcadorId: data.embarcadorId,
     consignatarioId: data.consignatarioId,
+    consolidadorId: data.consolidadorId, // <--- LÍNEA AGREGADA
     referencia: data.referencia
   })
 
@@ -350,5 +380,4 @@ public async updateBLHouse({ params, request, response, session }: HttpContext) 
   // Redirigimos de vuelta al detalle del House para ver los cambios
   return response.redirect().toPath(`/dashboard/bl-house/detalle/${house.id}`)
   }
-  
 }

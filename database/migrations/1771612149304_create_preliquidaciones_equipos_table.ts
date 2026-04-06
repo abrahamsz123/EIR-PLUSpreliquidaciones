@@ -9,7 +9,7 @@ export default class extends BaseSchema {
       
       // Relaciones (Foreign Keys)
       table
-        .integer('preliquidación_id') // Usamos el nombre exacto de tu diseño
+        .integer('preliquidacion_id') // Usamos el nombre exacto de tu diseño
         .unsigned()
         .references('id')
         .inTable('preliquidaciones')

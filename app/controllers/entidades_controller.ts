@@ -77,4 +77,53 @@ export default class EntidadesController {
       return response.status(500).send('Error al crear consignatario')
     }
   }
+
+  public async storeConsolidador({ request, response, session }: HttpContext) {
+  const data = request.all()
+  const nombreMayuscula = data.nombre.toUpperCase()
+
+  const existente = await Entidad.query()
+    .where('nombre', nombreMayuscula)
+    .where('tipo_entidad', 'CONSOLIDADOR')
+    .first()
+
+  if (existente) {
+    session.flash('errors', { nombre: 'Este consolidador ya se encuentra registrado.' })
+    return response.redirect().back()
+  }
+
+  const trx = await db.transaction()
+
+  try {
+    const entidad = new Entidad()
+    entidad.nombre = nombreMayuscula
+    entidad.tipoPersona = data.tipoPersona
+    entidad.rif = data.rif
+    entidad.statusPago = data.statusPago
+    entidad.contribuyenteEspecial = data.contribuyenteEspecial
+    entidad.tipoEntidad = 'CONSOLIDADOR' // Identificador para tus filtros
+    
+    entidad.useTransaction(trx)
+    await entidad.save()
+
+    const direccion = new DireccionFiscal()
+    direccion.entidadId = entidad.id
+    direccion.estado = data.estado.toUpperCase()
+    direccion.ciudad = data.ciudad.toUpperCase()
+    direccion.oficina = data.oficina.toUpperCase()
+    direccion.codigoPostal = data.codigoPostal
+    direccion.direccion = data.direccion.toUpperCase()
+
+    direccion.useTransaction(trx)
+    await direccion.save()
+
+    await trx.commit()
+    return response.redirect().back()
+
+  } catch (error) {
+    await trx.rollback()
+    console.error(error)
+    return response.status(500).send('Error al crear consolidador')
+    }
+  }
 }
