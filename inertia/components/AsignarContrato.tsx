@@ -7,13 +7,11 @@ export default function AsignarContratoModal({ isOpen, onClose, houseId, contrat
   
   const { data, setData, post, processing } = useForm({
     houseId: houseId,
-    // 2. Inicializamos con el ID actual si existe
     contratoId: currentContratoId || '' 
   })
 
   if (!isOpen) return null
 
-  // Filtrado en tiempo real dentro del modal
   const contratosFiltrados = contratos.filter((c: any) => 
     c.nombreContrato.toLowerCase().includes(busqueda.toLowerCase()) ||
     c.numeroContrato.toLowerCase().includes(busqueda.toLowerCase())
@@ -29,20 +27,15 @@ export default function AsignarContratoModal({ isOpen, onClose, houseId, contrat
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden border border-gray-100 font-sans">
-        
-        {/* Header */}
-        <div className="bg-[#134e6f] py-4 px-6 flex items-center justify-between">
-          <div className="flex items-center gap-3 text-white">
+        <div className="bg-[#134e6f] py-4 px-6 flex items-center justify-between text-white">
+          <div className="flex items-center gap-3">
             <FileSignature size={20} />
             <h2 className="font-bold text-sm uppercase tracking-tight">Asignar Contrato de Servicio</h2>
           </div>
-          <button onClick={onClose} className="text-white/70 hover:text-white transition-colors">
-            <X size={20} />
-          </button>
+          <button onClick={onClose} className="text-white/70 hover:text-white transition-colors"><X size={20} /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6">
-          {/* Buscador interno */}
           <div className="relative mb-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input 
@@ -61,9 +54,7 @@ export default function AsignarContratoModal({ isOpen, onClose, houseId, contrat
                   key={c.id}
                   onClick={() => setData('contratoId', c.id)}
                   className={`group flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    data.contratoId == c.id 
-                    ? 'border-blue-500 bg-blue-50/50' 
-                    : 'border-gray-50 hover:border-blue-200 bg-white'
+                    data.contratoId == c.id ? 'border-blue-500 bg-blue-50/50' : 'border-gray-50 hover:border-blue-200 bg-white'
                   }`}
                 >
                   <div className="flex flex-col">
@@ -78,21 +69,15 @@ export default function AsignarContratoModal({ isOpen, onClose, houseId, contrat
                 </div>
               ))
             ) : (
-              <div className="py-10 text-center flex flex-col items-center gap-2">
+              <div className="py-10 text-center flex flex-col items-center gap-2 text-gray-400 font-bold uppercase italic text-xs">
                 <AlertCircle size={32} className="text-amber-400 opacity-50" />
-                <p className="text-xs text-gray-400 font-bold uppercase italic">No se hallaron contratos compatibles</p>
+                No se hallaron contratos compatibles
               </div>
             )}
           </div>
 
           <div className="mt-8 flex justify-end gap-3 border-t pt-5">
-            <button 
-              type="button" 
-              onClick={onClose} 
-              className="px-6 py-2.5 text-[10px] font-black text-gray-400 uppercase tracking-widest hover:bg-gray-100 rounded-lg transition-all"
-            >
-              Cancelar
-            </button>
+            <button type="button" onClick={onClose} className="px-6 py-2.5 text-[10px] font-black text-gray-400 uppercase tracking-widest hover:bg-gray-100 rounded-lg transition-all">Cancelar</button>
             <button 
               type="submit" 
               disabled={processing || !data.contratoId}

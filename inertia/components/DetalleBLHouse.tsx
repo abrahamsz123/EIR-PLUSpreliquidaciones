@@ -1,37 +1,51 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   FileText, Settings, Anchor, PencilLine, Plus, Book, 
-  FileSignature, DollarSign, Package 
+  FileSignature, DollarSign, Package, CheckCircle2 
 } from 'lucide-react'
-import { Link } from '@inertiajs/react'
+import { Link, usePage } from '@inertiajs/react' // Agregamos usePage
 import AsignarEquiposModal from './AsignarEquipos' 
 import AsignarContratoModal from './AsignarContrato' 
 import DetalleGastosBL from './DetalleGastosBL' 
-// --- 1. IMPORTAR EL NUEVO MODAL ---
 import VerCondicionesPorEquipoModal from './VerCondicionesPorEquipo'
 
 export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsignados, contratosCompatibles }: any) {
-  // --- ESTADOS EXISTENTES ---
+  const { flash }: any = usePage().props // Capturamos los mensajes de Adonis
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isAsignarModalOpen, setIsAsignarModalOpen] = useState(false)
   const [isContractMenuOpen, setIsContractMenuOpen] = useState(false)
   const [isAsignarContratoOpen, setIsAsignarContratoOpen] = useState(false)
   const [isDetalleGastosOpen, setIsDetalleGastosOpen] = useState(false)
-
-  // --- 2. NUEVO ESTADO PARA EL MODAL POR EQUIPO ---
   const [isVerPorEquipoOpen, setIsVerPorEquipoOpen] = useState(false)
+  const [showFlash, setShowFlash] = useState(false)
+
+  // Lógica para mostrar la notificación de éxito
+  useEffect(() => {
+    if (flash?.success) {
+      setShowFlash(true)
+      const timer = setTimeout(() => setShowFlash(false), 5000)
+      return () => clearTimeout(timer)
+    }
+  }, [flash])
 
   const labelStyle = "text-gray-500 font-bold text-[10px] uppercase tracking-widest mb-1"
   const valueStyle = "text-gray-700 font-medium text-sm min-h-[1.25rem] uppercase"
   const emptyValueStyle = "text-gray-400 font-medium text-sm italic"
 
-  // Variable de apoyo para el contrato vinculado
   const contrato = blHouse.contrato
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative">
       
-      {/* CUADRO 1: INFORMACIÓN GENERAL (SIN CAMBIOS) ... contenido idéntico ... */}
+      {/* NOTIFICACIÓN FLOTANTE (Para avisar si se borraron equipos) */}
+      {showFlash && (
+        <div className="fixed top-20 right-10 z-[200] bg-emerald-500 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-right-4">
+          <CheckCircle2 size={20} />
+          <p className="text-xs font-black uppercase tracking-wider">{flash.success}</p>
+        </div>
+      )}
+
+      {/* CUADRO 1: INFORMACIÓN GENERAL (TU DISEÑO ORIGINAL) */}
       <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden text-gray-700 font-sans relative">
         <div className="bg-[#5192ca] py-2.5 px-6 flex justify-between items-center text-white relative">
           <div className="flex items-center gap-2">
@@ -60,7 +74,6 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
             )}
           </div>
         </div>
-        {/* ... contenido grid idéntico ... */}
         <div className="p-8 grid grid-cols-2 gap-x-12 gap-y-6">
           <div><p className={labelStyle}>Fecha Atraque</p><p className={valueStyle}>{blHouse.fechaAtraque}</p></div>
           <div><p className={labelStyle}>Fecha Fin Operaciones</p><p className={valueStyle}>{blHouse.fechaFinOperaciones}</p></div>
@@ -98,7 +111,6 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
                 >
                   <DollarSign size={16} className="mr-3 text-gray-400" /> <span className="font-medium">Ver Detalles de Gastos a Nivel BL</span>
                 </button>
-                {/* --- 3. ACTIVAR EL BOTÓN POR TIPO DE EQUIPO --- */}
                 <button 
                   onClick={() => { setIsContractMenuOpen(false); if(contrato) setIsVerPorEquipoOpen(true); }}
                   disabled={!contrato}
@@ -117,7 +129,6 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
             )}
           </div>
         </div>
-        {/* ... CONTENIDO DE LA TABLA (SIN CAMBIOS) ... content idéntico ... */}
         <div className="p-8 space-y-8">
           <div className="grid grid-cols-4 gap-6">
             <div><p className={labelStyle}>Nombre Contrato</p><p className={contrato ? valueStyle : emptyValueStyle}>{contrato?.nombreContrato || '---'}</p></div>
@@ -138,17 +149,11 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
         </div>
       </div>
 
-      {/* --- MODALES (NO SE CAMBIÓ NADA DE LOS EXISTENTES) --- */}
+      {/* MODALES */}
       <AsignarEquiposModal isOpen={isAsignarModalOpen} onClose={() => setIsAsignarModalOpen(false)} blHouseId={blHouse.id} equiposDisponibles={equiposDisponibles} equiposAsignados={equiposAsignados} />
       <AsignarContratoModal isOpen={isAsignarContratoOpen} onClose={() => setIsAsignarContratoOpen(false)} houseId={blHouse.id} currentContratoId={blHouse.contratoId} contratos={contratosCompatibles} />
       <DetalleGastosBL isOpen={isDetalleGastosOpen} onClose={() => setIsDetalleGastosOpen(false)} contrato={contrato} />
-      
-      {/* --- 4. RENDERIZAR EL NUEVO MODAL POR EQUIPO --- */}
-      <VerCondicionesPorEquipoModal 
-        isOpen={isVerPorEquipoOpen} 
-        onClose={() => setIsVerPorEquipoOpen(false)} 
-        contrato={contrato} 
-      />
+      <VerCondicionesPorEquipoModal isOpen={isVerPorEquipoOpen} onClose={() => setIsVerPorEquipoOpen(false)} contrato={contrato} blHouseCodigo={blHouse.codigoBl} />
     </div>
   )
 }

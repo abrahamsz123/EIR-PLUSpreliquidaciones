@@ -65,3 +65,14 @@ router.get('/dashboard/equipos/detalle/:id', [EquiposController, 'show'])
 router.post('/dashboard/consolidador/store', [EntidadesController, 'storeConsolidador'])
 
 router.post('/dashboard/bl-house/asignar-contrato', [ViajesController, 'asignarContrato'])
+
+const PreliquidacionesController = () => import('#controllers/preliquidaciones_controller')
+
+router.group(() => {
+  router.get('/crear', [PreliquidacionesController, 'crear'])
+  router.get('/buscar', [PreliquidacionesController, 'buscar'])
+  router.get('/sugerir', [PreliquidacionesController, 'sugerir'])
+  
+  // ESTA ES LA RUTA CORRECTA
+  router.get('/configurar/:id', [PreliquidacionesController, 'configurarFormulario'])
+}).prefix('/dashboard/preliqui')

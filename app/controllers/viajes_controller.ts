@@ -8,6 +8,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import TipoEquipo from '#models/tipo_equipo' 
 import BlHouse from '#models/bl_house'
 import Contrato from '#models/contrato'
+import Equipo from '#models/equipo'
 
 export default class ViajesController {
 
@@ -323,15 +324,44 @@ public async updateBLMaster({ params, request, response, session }: HttpContext)
 }
 
   public async asignarContrato({ request, response, session }: HttpContext) {
-  const data = request.only(['houseId', 'contratoId'])
-  
-  const house = await BlHouse.findOrFail(data.houseId)
-  house.contratoId = data.contratoId
-  await house.save()
+    const data = request.only(['houseId', 'contratoId'])
+    
+    // 1. Buscamos el BL House y le asignamos el contrato
+    const house = await BlHouse.findOrFail(data.houseId)
+    house.contratoId = data.contratoId
+    await house.save()
 
-  session.flash('success', 'Contrato vinculado correctamente al BL House.')
-  return response.redirect().back()
-}
+    // --- LÓGICA DE LIMPIEZA AUTOMÁTICA DE EQUIPOS ---
+
+    // 2. Buscamos el contrato recién asignado con sus tipos de equipo permitidos
+    const contrato = await Contrato.query()
+      .where('id', data.contratoId)
+      .preload('condicionesEquipo')
+      .firstOrFail()
+
+    // 3. Obtenemos los IDs de los tipos de equipo que el contrato SÍ admite
+    const tiposPermitidosIds = contrato.condicionesEquipo.map((c) => c.tipoEquipoId)
+
+    // 4. Buscamos si hay equipos asignados al House que NO pertenezcan a esos tipos
+    const equiposIncompatibles = await Equipo.query()
+      .where('bl_house_id', house.id)
+      .whereNotIn('tipo_equipo_id', tiposPermitidosIds)
+
+    // 5. Si hay incompatibles, los desvinculamos del House (bl_house_id = null)
+    if (equiposIncompatibles.length > 0) {
+      const cantidad = equiposIncompatibles.length
+      await Equipo.query()
+        .where('bl_house_id', house.id)
+        .whereNotIn('tipo_equipo_id', tiposPermitidosIds)
+        .update({ blHouseId: null })
+
+      session.flash('success', `Contrato vinculado. Se removieron ${cantidad} equipos no admitidos por el contrato.`)
+    } else {
+      session.flash('success', 'Contrato vinculado correctamente.')
+    }
+
+    return response.redirect().back()
+    }
 
   public async editBLHouse({ params, inertia }: HttpContext) {
   // 1. Buscamos el BL House con sus relaciones para rellenar el formulario

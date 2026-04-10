@@ -94,6 +94,7 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
           icon: <DollarSign size={16} />,
           childItems: [
             { name: 'Busqueda', href: '/dashboard/preliqui/busqueda', icon: <FileSearch size={14} /> },
+            // VERIFICA ESTA LÍNEA:
             { name: 'Preliquidar', href: '/dashboard/preliqui/crear', icon: <FilePlus2 size={14} /> },
           ]
         },
