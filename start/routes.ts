@@ -72,7 +72,8 @@ router.group(() => {
   router.get('/crear', [PreliquidacionesController, 'crear'])
   router.get('/buscar', [PreliquidacionesController, 'buscar'])
   router.get('/sugerir', [PreliquidacionesController, 'sugerir'])
-  
-  // ESTA ES LA RUTA CORRECTA
   router.get('/configurar/:id', [PreliquidacionesController, 'configurarFormulario'])
+  
+  // NUEVA RUTA PARA PROCESAR Y VER LOS DATOS FINALES
+  router.post('/procesar', [PreliquidacionesController, 'procesar'])
 }).prefix('/dashboard/preliqui')

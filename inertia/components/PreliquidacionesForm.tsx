@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { router } from '@inertiajs/react' // NUEVO: Importamos el router
 import { 
   FileText, ShieldCheck, ClipboardList, Truck, 
   Check, Package, ArrowRight, Clock
@@ -64,6 +65,47 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
     }
   }
 
+  // --- NUEVA FUNCIÓN: PROCESAR Y NAVEGAR ---
+  const handleGenerar = () => {
+    // 1. Capturamos las demoras calculadas de todos los equipos
+    const demorasProcesadas = equipos.map((eq: any) => {
+        const res = calcularDemoraAutomatica(eq)
+        return { equipo: eq.codigoEquipo, ...res }
+    })
+
+    // 2. Capturamos los seguros
+    const segurosProcesados = equipos.map((eq: any) => ({
+        equipo: eq.codigoEquipo,
+        tipo: eq.tipoEquipo?.siglas,
+        monto: Number(eq.reglas[0]?.montoSeguro || 0)
+    }))
+
+    // 3. Formateamos los gastos por equipo seleccionados
+    const gEqProcesados = tiposSeleccionados.flatMap((tipo: string) => {
+        const eqDeEsteTipo = equipos.filter((e: any) => (e.tipoEquipo?.siglas || e.tipo_equipo?.siglas) === tipo)
+        const condicion = eqDeEsteTipo[0]?.reglas[0]
+        return condicion?.grupoGasto?.detalles
+            .filter((g: any) => gastosEqSeleccionados.includes(`${g.id}-${tipo}`))
+            .map((g: any) => ({
+                concepto: g.concepto,
+                tipo: tipo,
+                cantidad: eqDeEsteTipo.length,
+                montoTotal: g.monto * eqDeEsteTipo.length
+            })) || []
+    })
+
+    // 4. Enviamos al controlador vía POST
+    router.post('/dashboard/preliqui/procesar', {
+        houseId: house.id,
+        equiposIds: equipos.map((e: any) => e.id),
+        gastosBlIds: gastosBlSeleccionados,
+        gastosEqProcesados: gEqProcesados,
+        demorasProcesadas: demorasProcesadas,
+        segurosProcesados: segurosProcesados,
+        fechaHasta: fechaHasta
+    })
+  }
+
   const formatViaje = () => {
     const buque = house.master?.viaje?.buque?.nombre || '';
     const codigo = house.master?.viaje?.codigo || '';
@@ -102,7 +144,7 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
         </div>
       </div>
 
-      {/* 02. SECCIÓN DE DEMORA (ESTÉTICA CORREGIDA) */}
+      {/* 02. SECCIÓN DE DEMORA */}
       <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border-2 border-slate-100">
         <div className="flex items-center gap-3 border-b-2 border-slate-50 pb-4 mb-6">
             <div className="bg-red-600 p-2 rounded-xl text-white"><Clock size={18}/></div>
@@ -132,7 +174,6 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
                         <p className="text-[10px] text-blue-600 uppercase">{eq.tipoEquipo?.siglas}</p>
                     </td>
                     <td className="px-4 py-5 text-center text-emerald-600 text-[13px]">{eq.reglas[0]?.diasLibres}</td>
-                    {/* CAMBIO ESTÉTICO AQUÍ: Texto negro y sin fondo azul */}
                     <td className="px-4 py-5 text-center">{res.desde}</td>
                     <td className="px-4 py-5 text-center">{res.hasta}</td>
                     <td className="px-4 py-5 text-center text-[13px]">{res.diasPasados}</td>
@@ -234,8 +275,12 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
         </div>
       </div>
 
+      {/* BOTÓN FINAL CON ACCIÓN */}
       <div className="flex justify-center pt-4">
-          <button className="px-12 py-5 bg-[#1d63b8] text-white rounded-[2rem] shadow-2xl shadow-blue-200 font-black text-xs uppercase tracking-[0.2em] flex items-center gap-4 hover:bg-blue-700 transition-all border-b-4 border-blue-900 active:border-b-0 active:translate-y-1">
+          <button 
+            onClick={handleGenerar} // NUEVO: Llamamos a la función
+            className="px-12 py-5 bg-[#1d63b8] text-white rounded-[2rem] shadow-2xl shadow-blue-200 font-black text-xs uppercase tracking-[0.2em] flex items-center gap-4 hover:bg-blue-700 transition-all border-b-4 border-blue-900 active:border-b-0 active:translate-y-1"
+          >
               Generar Preliquidación <ArrowRight size={20}/>
           </button>
       </div>

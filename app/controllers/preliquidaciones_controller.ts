@@ -4,6 +4,10 @@ import BlHouse from '#models/bl_house'
 import BlMaster from '#models/bl_master'
 import Equipo from '#models/equipo'
 import Entidad from '#models/entidad'
+import db from '@adonisjs/lucid/services/db' 
+import axios from 'axios'
+import * as cheerio from 'cheerio'
+import https from 'https'
 
 export default class PreliquidacionesController {
   public async crear({ inertia }: HttpContext) {
@@ -132,6 +136,84 @@ export default class PreliquidacionesController {
       gastosBl: house.contrato.grupoGasto?.detalles || [],
       fechaHasta
     })
+  }
+
+  public async procesar({ inertia, request }: HttpContext) {
+    const data = request.all()
+    const house = await BlHouse.query()
+      .where('id', data.houseId)
+      .preload('master', (m) => m.preload('viaje', (v) => v.preload('naviera').preload('buque')))
+      .preload('consignatario')
+      .preload('consolidador')
+      .preload('contrato', (c) => {
+        c.preload('grupoGasto', (g) => g.preload('detalles'))
+      }) 
+      .firstOrFail()
+
+    const tasaIvaContrato = Number(house.contrato.grupoGasto?.detalles[0]?.iva || 0)
+    const demorasProcesadas = data.demorasProcesadas || []
+    const segurosProcesados = data.segurosProcesados || []
+    const gastosEqProcesados = data.gastosEqProcesados || []
+    const gastosBlFinales = await db.from('detalles_gastos').whereIn('id', data.gastosBlIds || [])
+
+    // CAPTURA DE TASAS REALES DEL BCV
+    const bcvRates = await this.getBcvRates()
+
+    // CÁLCULOS (Asegurando tipos number para evitar errores de image_7db787.png)
+    const montoDemoraTotal = demorasProcesadas.reduce((acc: number, d: any) => acc + Number(d.monto || 0), 0)
+    const montoSeguroTotal = segurosProcesados.reduce((acc: number, s: any) => acc + Number(s.monto || 0), 0)
+    const baseImponible = 
+      gastosBlFinales.reduce((acc: number, g: any) => acc + Number(g.monto || 0), 0) +
+      gastosEqProcesados.reduce((acc: number, g: any) => acc + Number(g.montoTotal || 0), 0)
+
+    const montoExento = montoDemoraTotal + montoSeguroTotal
+    const totalIva = baseImponible * tasaIvaContrato
+    const totalGeneral = baseImponible + montoExento + totalIva
+
+    return inertia.render('PreliquidacionPage', {
+      house: house.toJSON(),
+      demoras: demorasProcesadas,
+      seguros: segurosProcesados,
+      gastosBl: gastosBlFinales,
+      gastosEq: gastosEqProcesados,
+      fechaHasta: data.fechaHasta,
+      bcvRates,
+      calculos: {
+        baseImponible,
+        montoExento,
+        subTotal: baseImponible + montoExento,
+        iva: totalIva,
+        total: totalGeneral,
+        tasaIva: tasaIvaContrato
+      }
+    })
+  }
+
+  private async getBcvRates() {
+    try {
+      // Creamos un agente que ignore el error de certificado "unable to verify first certificate"
+      const httpsAgent = new https.Agent({ rejectUnauthorized: false })
+
+      const { data } = await axios.get('https://www.bcv.org.ve/', {
+        timeout: 10000,
+        httpsAgent, // <-- USAMOS EL AGENTE AQUÍ
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html',
+        }
+      })
+      const $ = cheerio.load(data)
+      const usdText = $('#dolar strong').text().trim().replace(',', '.')
+      const eurText = $('#euro strong').text().trim().replace(',', '.')
+
+      return {
+        usd: parseFloat(usdText) || 0,
+        eur: parseFloat(eurText) || 0
+      }
+    } catch (error: any) { 
+      console.error('Error obteniendo tasas BCV:', error.message)
+      return { usd: 0, eur: 0 }
+    }
   }
 
 }
