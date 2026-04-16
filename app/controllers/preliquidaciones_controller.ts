@@ -8,6 +8,10 @@ import db from '@adonisjs/lucid/services/db'
 import axios from 'axios'
 import * as cheerio from 'cheerio'
 import https from 'https'
+import Preliquidacion from '#models/preliquidacion'
+import PreliquidacionEquipo from '#models/preliquidacion_equipo'
+import PreliquidacionDetalleGasto from '#models/preliquidacion_detalle_gasto'
+import { DateTime } from 'luxon'
 
 export default class PreliquidacionesController {
   public async crear({ inertia }: HttpContext) {
@@ -138,7 +142,12 @@ export default class PreliquidacionesController {
     })
   }
 
-  public async procesar({ inertia, request }: HttpContext) {
+  public async procesar({ inertia, request, response }: HttpContext) {
+    // Si intentan refrescar (GET), redirigimos al buscador para evitar el crash
+    if (request.method() === 'GET') {
+      return response.redirect().toRoute('preliquidaciones.crear')
+    }
+
     const data = request.all()
     const house = await BlHouse.query()
       .where('id', data.houseId)
@@ -156,10 +165,8 @@ export default class PreliquidacionesController {
     const gastosEqProcesados = data.gastosEqProcesados || []
     const gastosBlFinales = await db.from('detalles_gastos').whereIn('id', data.gastosBlIds || [])
 
-    // CAPTURA DE TASAS REALES DEL BCV
     const bcvRates = await this.getBcvRates()
 
-    // CÁLCULOS (Asegurando tipos number para evitar errores de image_7db787.png)
     const montoDemoraTotal = demorasProcesadas.reduce((acc: number, d: any) => acc + Number(d.monto || 0), 0)
     const montoSeguroTotal = segurosProcesados.reduce((acc: number, s: any) => acc + Number(s.monto || 0), 0)
     const baseImponible = 
@@ -216,4 +223,196 @@ export default class PreliquidacionesController {
     }
   }
 
+  public async guardar({ request, response, auth }: HttpContext) {
+    const data = request.all()
+    const trx = await db.transaction()
+
+    try {
+      // 1. CABECERA
+      const pre = new Preliquidacion()
+      pre.blHouseId = data.houseId
+      pre.usuarioId = auth.user?.id || 1 
+      pre.status = 'Creado' // Estado inicial solicitado
+      pre.moneda = data.moneda
+      pre.tasaCambio = data.tasaBcv
+      pre.fechaSolicitud = DateTime.now()
+      pre.fechaDevolucion = DateTime.fromISO(data.fechaHasta)
+      
+      pre.baseImponibleTotal = data.calculos.baseImponible
+      pre.montoExentoTotal = data.calculos.montoExento
+      pre.subTotal = data.calculos.subTotal
+      pre.ivaTotal = data.calculos.iva
+      pre.tasaIvaUsada = data.calculos.tasaIva
+      pre.totalPreliquidacion = data.calculos.total
+      pre.totalGeneral = data.calculos.total
+
+      // NÚMERO INCREMENTAL (1, 2, 3...)
+      const lastRecord = await db.from('preliquidaciones').orderBy('id', 'desc').first()
+      const nextNumber = lastRecord ? (Number(lastRecord.numero_control) + 1) : 1
+      pre.numeroControl = String(nextNumber)
+
+      pre.useTransaction(trx)
+      await pre.save()
+
+      // 2. EQUIPOS
+      for (const item of data.demoras) {
+        const infoEq = await Equipo.query().where('codigo_equipo', item.equipo).preload('tipoEquipo').first()
+        const eq = new PreliquidacionEquipo()
+        eq.fill({
+          preliquidacionId: pre.id,
+          equipoId: infoEq?.id || item.id, 
+          codigoEquipo: item.equipo,
+          tipoEquipoSiglas: infoEq?.tipoEquipo?.siglas || item.tipo,
+          diasLibres: item.diasLibres || 7,
+          diasPasados: item.diasPasados,
+          diasDemora: item.diasDemora,
+          fechaDesde: DateTime.fromFormat(item.desde, 'd/M/yyyy'),
+          fechaHasta: DateTime.fromFormat(item.hasta, 'd/M/yyyy'),
+          tarifaSnapshot: item.tarifa,
+          montoDemora: item.monto,
+          montoSeguro: data.seguros.find((s: any) => s.equipo === item.equipo)?.monto || 0
+        })
+        eq.useTransaction(trx)
+        await eq.save()
+      }
+
+      // 3. GASTOS
+      for (const g of data.gastosBl) {
+        const dg = new PreliquidacionDetalleGasto()
+        dg.fill({
+          preliquidacionId: pre.id,
+          tipoGasto: 'POR_BL',
+          concepto: g.concepto,
+          montoOriginal: g.monto,
+          montoUnitario: g.monto,
+          cantidad: 1,
+          montoIva: g.monto * pre.tasaIvaUsada,
+          montoConvertido: g.monto * (1 + pre.tasaIvaUsada)
+        })
+        dg.useTransaction(trx)
+        await dg.save()
+      }
+
+      for (const g of data.gastosEq) {
+        const dg = new PreliquidacionDetalleGasto()
+        const unitario = Number(g.montoTotal || 0) / Number(g.cantidad || 1)
+        dg.fill({
+          preliquidacionId: pre.id,
+          tipoGasto: 'POR_EQUIPO',
+          concepto: g.concepto,
+          montoOriginal: unitario,
+          montoUnitario: unitario,
+          cantidad: g.cantidad,
+          montoIva: unitario * pre.tasaIvaUsada,
+          montoConvertido: g.montoTotal, 
+          tipoEquipoSiglas: g.tipo
+        })
+        dg.useTransaction(trx)
+        await dg.save()
+      }
+
+      await trx.commit()
+
+      // CAMBIO CLAVE: Respondemos con JSON para que la página NO se recargue
+      return response.json({ 
+        success: true, 
+        numeroControl: pre.numeroControl, 
+        status: pre.status 
+      })
+
+    } catch (error: any) {
+      await trx.rollback()
+      return response.status(500).json({ success: false, message: error.message })
+    }
+  }
+
+  public async busqueda({ inertia, request }: HttpContext) {
+    const q = request.input('q')
+
+    // 1. Si el campo está vacío, enviamos resultados vacíos (Zona de respuesta limpia)
+    if (!q || String(q).trim() === '') {
+      return inertia.render('BuscarPreliquidacionPage', { 
+        resultados: [], 
+        filtros: { q: '' } 
+      })
+    }
+
+    // 2. Búsqueda EXACTA por número de control
+    // No usamos 'like', usamos '=' para que solo traiga la preliquidación que pides
+    const consulta = Preliquidacion.query()
+      .where('numero_control', String(q).trim()) 
+      .preload('house', (h) => {
+        h.preload('consolidador')
+        h.preload('consignatario')
+      })
+      .preload('equipos')
+
+    const resultados = await consulta
+
+    // 3. Retornamos solo lo encontrado
+    return inertia.render('BuscarPreliquidacionPage', {
+      resultados: resultados.map(r => r.toJSON()),
+      filtros: { q }
+    })
+  }
+
+  public async ver({ inertia, params }: HttpContext) {
+    const pre = await Preliquidacion.query()
+      .where('id', params.id)
+      .preload('house', (h) => {
+        h.preload('master', (m) => m.preload('viaje', (v) => v.preload('naviera').preload('buque')))
+        h.preload('consignatario')
+        h.preload('consolidador')
+        h.preload('contrato')
+      })
+      .preload('equipos')
+      .preload('detalles')
+      .firstOrFail()
+
+    return inertia.render('VerPreliquidacionPage', {
+      house: pre.house.toJSON(),
+      demoras: pre.equipos.map(e => ({
+        equipo: e.codigoEquipo,
+        tipo: e.tipoEquipoSiglas,
+        desde: e.fechaDesde.toFormat('dd/MM/yyyy'),
+        hasta: e.fechaHasta.toFormat('dd/MM/yyyy'),
+        diasLibres: e.diasLibres,
+        diasPasados: e.diasPasados,
+        diasDemora: e.diasDemora,
+        tarifa: e.tarifaSnapshot,
+        monto: e.montoDemora
+      })),
+      seguros: pre.equipos.map(e => ({
+        equipo: e.codigoEquipo,
+        tipo: e.tipoEquipoSiglas,
+        monto: e.montoSeguro
+      })),
+      gastosBl: pre.detalles
+        .filter(d => d.tipoGasto === 'POR_BL')
+        .map(d => ({ concepto: d.concepto, monto: d.montoUnitario })),
+      gastosEq: pre.detalles
+        .filter(d => d.tipoGasto === 'POR_EQUIPO')
+        .map(d => ({
+          concepto: d.concepto,
+          tipo: d.tipoEquipoSiglas,
+          cantidad: d.cantidad,
+          montoTotal: d.montoConvertido
+        })),
+      fechaHasta: pre.fechaDevolucion.toISODate(),
+      // PASAMOS LA FECHA DE SOLICITUD REAL
+      fechaSolicitud: pre.fechaSolicitud.toISODate(), 
+      bcvRates: { usd: pre.tasaCambio, eur: 0 },
+      monedaGuardada: pre.moneda, // Enviamos la moneda original
+      calculos: {
+        baseImponible: pre.baseImponibleTotal,
+        montoExento: pre.montoExentoTotal,
+        subTotal: pre.subTotal,
+        iva: pre.ivaTotal,
+        total: pre.totalGeneral,
+        tasaIva: pre.tasaIvaUsada
+      },
+      numeroControl: pre.numeroControl,
+      status: pre.status
+    })
+  }
 }

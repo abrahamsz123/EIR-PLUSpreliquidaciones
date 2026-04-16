@@ -69,11 +69,17 @@ router.post('/dashboard/bl-house/asignar-contrato', [ViajesController, 'asignarC
 const PreliquidacionesController = () => import('#controllers/preliquidaciones_controller')
 
 router.group(() => {
-  router.get('/crear', [PreliquidacionesController, 'crear'])
+  router.get('/crear', [PreliquidacionesController, 'crear']).as('preliquidaciones.crear')
   router.get('/buscar', [PreliquidacionesController, 'buscar'])
   router.get('/sugerir', [PreliquidacionesController, 'sugerir'])
   router.get('/configurar/:id', [PreliquidacionesController, 'configurarFormulario'])
   
-  // NUEVA RUTA PARA PROCESAR Y VER LOS DATOS FINALES
-  router.post('/procesar', [PreliquidacionesController, 'procesar'])
+  // CAMBIO CLAVE: .any para que soporte refrescos
+  router.any('/procesar', [PreliquidacionesController, 'procesar'])
+  
+  router.post('/guardar', [PreliquidacionesController, 'guardar'])
+
+  router.get('/busqueda', [PreliquidacionesController, 'busqueda'])
+  router.get('/ver/:id', [PreliquidacionesController, 'ver'])
+
 }).prefix('/dashboard/preliqui')
