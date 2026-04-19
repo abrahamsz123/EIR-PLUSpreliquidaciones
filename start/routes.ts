@@ -82,4 +82,6 @@ router.group(() => {
   router.get('/busqueda', [PreliquidacionesController, 'busqueda'])
   router.get('/ver/:id', [PreliquidacionesController, 'ver'])
 
+  router.patch('/actualizar-status/:id', [PreliquidacionesController, 'actualizarStatus'])
+
 }).prefix('/dashboard/preliqui')

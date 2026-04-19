@@ -32,10 +32,10 @@ export default class PreliquidacionEquipo extends BaseModel {
   declare diasDemora: number
 
   @column.date()
-  declare fechaDesde: DateTime
+  declare fechaDesde: DateTime | null
 
   @column.date()
-  declare fechaHasta: DateTime
+  declare fechaHasta: DateTime | null
 
   @column()
   declare tarifaSnapshot: string
