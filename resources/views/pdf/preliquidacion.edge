@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        /* AJUSTE QUIRÚRGICO: Fuente profesional Helvetica y grosor aumentado para legibilidad máxima */
+        * { margin: 0; padding: 0; box-sizing: border-box; color: #000 !important; -webkit-print-color-adjust: exact; }
+        @page { size: letter; margin: 12mm; }
+        
+        body { 
+            font-family: "Helvetica", "Arial", sans-serif; 
+            font-size: 8.5px; 
+            color: #000 !important; 
+            line-height: 1.2;
+            font-weight: 500; /* Hace la letra más "rellena" y oscura */
+        }
+
+        /* HEADER - AJUSTES DE ALINEACIÓN Y TAMAÑO */
+        .header-main { width: 100%; display: table; margin-bottom: 10px; }
+        .header-left { display: table-cell; width: 25%; vertical-align: middle; }
+        .header-center { display: table-cell; width: 50%; text-align: center; vertical-align: middle; }
+        .header-right { display: table-cell; width: 25%; text-align: right; vertical-align: middle; font-weight: bold; text-transform: uppercase; font-size: 8px; }
+        .logo-img { width: 140px; height: auto; }
+        .main-title { font-size: 22px; font-weight: 900; text-decoration: underline; }
+
+        /* CUADRO DE DATOS - 4 LINEAS */
+        .box-operation { 
+            border: 1px solid #000; 
+            padding: 8px; 
+            margin-bottom: 15px; 
+            width: 100%; 
+            display: block; 
+            text-transform: uppercase; 
+        }
+        .op-line { display: table; width: 100%; margin-bottom: 3px; }
+        .op-cell-l { display: table-cell; text-align: left; }
+        .op-cell-r { display: table-cell; text-align: right; }
+        
+        .op-line-4 { display: table; width: 100%; margin-top: 2px; }
+        .col-bl { display: table-cell; width: 30%; text-align: left; }
+        .col-viaje { display: table-cell; width: 40%; text-align: center; }
+        .col-atraque { display: table-cell; width: 30%; text-align: right; }
+
+        .label { font-weight: 900; } /* Títulos de campos en negro extra fuerte */
+
+        /* TABLAS */
+        .section-title { font-weight: 900; text-transform: uppercase; margin-bottom: 3px; font-size: 10px; margin-top: 10px; }
+        table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+        table.data-table th { background: #000; color: #fff !important; font-size: 7.5px; padding: 4px; border: 1px solid #000; text-transform: uppercase; }
+        table.data-table td { border: 1px solid #000; padding: 5px; font-size: 8.5px; }
+        .tr-total { background: #eee; font-weight: 900; }
+
+        /* FOOTER */
+        .footer-main { width: 100%; display: table; margin-top: 15px; }
+        .footer-left { display: table-cell; width: 62%; vertical-align: top; padding-right: 15px; }
+        .footer-right { display: table-cell; width: 38%; vertical-align: top; }
+        .box-bordered { border: 1px solid #000; padding: 6px; margin-bottom: 6px; }
+        .summary-row { width: 100%; display: table; font-weight: 700; margin-bottom: 1px; }
+        .s-label { display: table-cell; text-align: left; }
+        .s-value { display: table-cell; text-align: right; }
+        .total-line { border-top: 1.5px solid #000; margin-top: 3px; padding-top: 3px; }
+    </style>
+</head>
+<body>
+    <div class="header-main">
+        <div class="header-left"><img src="{{ logo }}" class="logo-img"></div>
+        <div class="header-center"><h1 class="main-title">PRELIQUIDACIÓN</h1></div>
+        <div class="header-right">
+            <p>Preliquidación {{ pre.numeroControl }}</p>
+            <p>Solicitud: {{ horaSolicitud }}</p>
+            <p>Fecha de Corte: {{ pre.fechaDevolucion.toFormat('dd-MM-yyyy') }}</p>
+        </div>
+    </div>
+
+    <div class="box-operation">
+        <div class="op-line">
+            <div class="op-cell-l"><span class="label">Consolidador:</span> {{ pre.house.consolidador.nombre }}</div>
+            <div class="op-cell-r">{{ pre.house.consolidador.tipoPersona }}-{{ pre.house.consolidador.rif }}</div>
+        </div>
+        <div class="op-line">
+            <div class="op-cell-l"><span class="label">Consignatario:</span> {{ pre.house.consignatario.nombre }}</div>
+            <div class="op-cell-r">{{ pre.house.consignatario.tipoPersona }}-{{ pre.house.consignatario.rif }}</div>
+        </div>
+        <div class="op-line">
+            <div class="op-cell-l"><span class="label">Naviera:</span> {{ pre.house.master.viaje.naviera.nombre }}</div>
+        </div>
+        <div class="op-line-4">
+            <div class="col-bl"><span class="label">BL:</span> {{ pre.house.codigoBl }}</div>
+            <div class="col-viaje"><span class="label">Viaje:</span> {{ viajeTexto }}</div>
+            <div class="col-atraque"><span class="label">Fecha de Atraque:</span> {{ pre.house.fechaAtraque ? pre.house.fechaAtraque.toFormat('dd-MM-yyyy') : '---' }}</div>
+        </div>
+    </div>
+
+    @if(demoras.length > 0)
+    <div class="section-title">Demora</div>
+    <table class="data-table">
+        <thead>
+            <tr><th>Equipo</th><th>Tipo</th><th>Días Pasados</th><th>Días Libres</th><th>Desde</th><th>Hasta</th><th>Días Demora</th><th>Tarifa ({{ simbolo }})</th><th>Monto ({{ simbolo }}) (E)</th><th>DG/RF</th></tr>
+        </thead>
+        <tbody>
+            @each(d in demoras)
+            <tr>
+                <td>{{ d.codigoEquipo }}</td><td align="center">{{ d.tipoEquipoSiglas }}</td>
+                <td align="center">{{ d.diasPasados }}</td><td align="center">{{ d.diasLibres }}</td>
+                <td align="center">{{ d.fechaDesde.toFormat('dd-MM-yyyy') }}</td><td align="center">{{ d.fechaHasta.toFormat('dd-MM-yyyy') }}</td>
+                <td align="center">{{ d.diasDemora }}</td><td align="center">{{ d.tarifaSnapshot }}</td>
+                <td align="right">{{ fM(d.montoDemora) }}</td><td align="center">N/A</td>
+            </tr>
+            @end
+            <tr class="tr-total">
+                <td colspan="8" align="right">Total</td>
+                <td align="right">{{ fM(pre.equipos.reduce((acc, cur) => acc + Number(cur.montoDemora), 0)) }}</td>
+                <td align="center">N/A</td>
+            </tr>
+        </tbody>
+    </table>
+    @end
+
+    @if(seguros.length > 0)
+    <div class="section-title">Certificados de Seguro</div>
+    <table class="data-table">
+        <thead><tr><th>Equipo</th><th>Tipo</th><th align="right">Prima ({{ simbolo }}) (E)</th></tr></thead>
+        <tbody>
+            @each(s in seguros)
+            <tr><td>{{ s.codigoEquipo }}</td><td>{{ s.tipoEquipoSiglas }}</td><td align="right">{{ fM(s.montoSeguro) }}</td></tr>
+            @end
+            <tr class="tr-total"><td colspan="2" align="right">Total</td><td align="right">{{ fM(pre.equipos.reduce((acc, cur) => acc + Number(cur.montoSeguro), 0)) }}</td></tr>
+        </tbody>
+    </table>
+    @end
+
+    @if(gastosBl.length > 0)
+    <div class="section-title">Gastos por BL</div>
+    <table class="data-table">
+        <thead><tr><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA 16% ({{ simbolo }})</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
+        <tbody>
+            @each(g in gastosBl)
+            <tr><td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="right">{{ fM(g.montoConvertido) }}</td></tr>
+            @end
+            <tr class="tr-total"><td colspan="3" align="right">Total</td><td align="right">{{ fM(pre.detalles.filter(d => d.tipoGasto === 'POR_BL').reduce((acc, cur) => acc + Number(cur.montoConvertido), 0)) }}</td></tr>
+        </tbody>
+    </table>
+    @end
+
+    @if(gastosEq.length > 0)
+    <div class="section-title">Gastos por Equipo</div>
+    <table class="data-table">
+        <thead><tr><th>Tipo</th><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA 16% ({{ simbolo }})</th><th align="center">Cant.</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
+        <tbody>
+            @each(siglas in Object.keys(gastosAgrupados))
+                @each(g in gastosAgrupados[siglas])
+                <tr><td>{{ siglas }}</td><td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="center">{{ g.cantidad }}</td><td align="right">{{ fM(g.montoConvertido) }}</td></tr>
+                @end
+            @end
+            <tr class="tr-total"><td colspan="5" align="right">Total</td><td align="right">{{ fM(pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO').reduce((acc, cur) => acc + Number(cur.montoConvertido), 0)) }}</td></tr>
+        </tbody>
+    </table>
+    @end
+
+    <div class="footer-main">
+        <div class="footer-left">
+            <div class="box-bordered">
+                <p style="text-decoration: underline; margin-bottom: 4px; font-weight: 900;">CUENTAS DE EIR PLUS C.A. J-29421627-7</p>
+                <p>BANCO PROVINCIAL CTA CTE 0108-2425-73-0100061047</p>
+                <p>BANCO MERCANTIL CTA CTE 0105-0114-81-1114162086</p>
+                <p>BANCO AMIGA CTA CTE 0172-0111-5911-1875-4587</p>
+                <p>BANCO AMIGA CTA CTE 0172-0111-5911-1875-4587</p>
+            </div>
+            <p style="font-size: 7.5px; text-align: justify; font-weight: 900; text-transform: uppercase;">
+                NOTA IMPORTANTE: A título informativo, los pagos se deben realizar por transferencia bancaria desde cuenta Jurídica a Jurídica, las realizadas desde cualquier banco de Persona Natural a Jurídica, estos, nos refleja una comisión del 1.50% del total transferido, los cuales deberán pagar cuando sea el caso.
+            </p>
+        </div>
+
+        <div class="footer-right">
+            <div class="box-bordered">
+                <div class="summary-row"><span class="s-label">Base Imponible</span><span class="s-value">{{ fM(pre.baseImponibleTotal) }}</span></div>
+                <div class="summary-row"><span class="s-label">Monto Exento (E)</span><span class="s-value">{{ fM(pre.montoExentoTotal) }}</span></div>
+            </div>
+            <div class="box-bordered" style="background: #eee;">
+                <div class="summary-row"><span class="s-label">Sub-Total</span><span class="s-value">{{ fM(pre.subTotal) }}</span></div>
+                <div class="summary-row"><span class="s-label">IVA 16%</span><span class="s-value">{{ fM(pre.ivaTotal) }}</span></div>
+                <div class="summary-row total-line"><span>Total Preliquidación</span><span class="s-value">{{ fM(pre.totalGeneral) }}</span></div>
+                <div class="summary-row" style="font-size:13px; margin-top: 2px;">
+                    <span class="s-label" style="font-weight: 900;">Total a Pagar</span>
+                    <span class="s-value" style="font-weight: 900;">{{ simbolo }} {{ fM(pre.totalGeneral) }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

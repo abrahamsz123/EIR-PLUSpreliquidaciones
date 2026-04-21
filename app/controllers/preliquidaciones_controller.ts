@@ -12,6 +12,9 @@ import Preliquidacion from '#models/preliquidacion'
 import PreliquidacionEquipo from '#models/preliquidacion_equipo'
 import PreliquidacionDetalleGasto from '#models/preliquidacion_detalle_gasto'
 import { DateTime } from 'luxon'
+import puppeteer from 'puppeteer'
+import { readFile } from 'node:fs/promises'
+import app from '@adonisjs/core/services/app'
 
 export default class PreliquidacionesController {
   public async crear({ inertia }: HttpContext) {
@@ -235,7 +238,7 @@ export default class PreliquidacionesController {
     pre.status = 'Creado'
     pre.moneda = data.moneda
     pre.tasaCambio = data.tasaBcv
-    pre.fechaSolicitud = DateTime.now()
+    pre.fechaSolicitud = DateTime.now().setZone('America/Caracas')
     pre.fechaDevolucion = DateTime.fromISO(data.fechaHasta)
     
     // Estos montos vienen recalculados del front según los checkboxes
@@ -423,5 +426,78 @@ export default class PreliquidacionesController {
     pre.status = request.input('status')
     await pre.save()
     return response.redirect().back()
+  }
+
+  public async generarPdf({ params, response, view }: HttpContext) {
+  const pre = await Preliquidacion.query()
+    .where('id', params.id)
+    .preload('house', (h) => {
+      h.preload('master', (m) => m.preload('viaje', (v) => v.preload('naviera').preload('buque')))
+      h.preload('consignatario')
+      h.preload('consolidador')
+    })
+    .preload('equipos')
+    .preload('detalles')
+    .firstOrFail()
+
+  // LOGO
+  const logoPath = app.makePath('public/logo.jpg')
+  let logoBase64 = ''
+  try {
+    const bitmap = await readFile(logoPath)
+    logoBase64 = `data:image/jpeg;base64,${bitmap.toString('base64')}`
+  } catch (e) { console.error("Logo error") }
+
+  const tasa = pre.tasaCambio
+  const moneda = pre.moneda
+  const simbolo = moneda === 'Bolivar' ? 'Bs' : '$'
+
+  const fM = (m: number) => {
+    const valor = moneda === 'Bolivar' ? m * tasa : m
+    const limpio = isNaN(Number(valor)) ? 0 : Number(valor)
+    return limpio.toLocaleString('en-US', { minimumFractionDigits: 2 })
+  }
+
+  // SOLUCIÓN HORA EXACTA: Usamos createdAt en lugar de fechaSolicitud
+  const horaSolicitud = pre.fechaSolicitud
+      .setZone('America/Caracas') 
+      .setLocale('es')
+      .toFormat('dd-MM-yyyy hh:mm:ss a')
+
+  const data = {
+    pre,
+    logo: logoBase64,
+    simbolo,
+    horaSolicitud,
+    viajeTexto: `${pre.house.master.viaje.buque.nombre} ${pre.house.master.viaje.codigo || pre.house.master.viaje.codigo || ''}`,
+    // SECCIONES ACTIVAS
+    demoras: pre.equipos.filter(e => Number(e.montoDemora) > 0),
+    seguros: pre.equipos.filter(e => Number(e.montoSeguro) > 0),
+    gastosBl: pre.detalles.filter(d => d.tipoGasto === 'POR_BL'),
+    gastosEq: pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO'),
+    fM,
+    gastosAgrupados: pre.detalles
+      .filter(d => d.tipoGasto === 'POR_EQUIPO')
+      .reduce((acc: any, g: any) => {
+        if (!acc[g.tipoEquipoSiglas]) acc[g.tipoEquipoSiglas] = []
+        acc[g.tipoEquipoSiglas].push(g); return acc
+      }, {})
+  }
+
+  const html = await view.render('pdf/preliquidacion', data)
+  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] })
+  const page = await browser.newPage()
+  await page.setContent(html, { waitUntil: 'networkidle0' })
+  
+  const pdfBuffer = await page.pdf({
+    format: 'Letter',
+    printBackground: true,
+    margin: { top: '0', bottom: '0', left: '0', right: '0' }
+  })
+
+  await browser.close()
+  response.header('Content-Type', 'application/pdf')
+  response.header('Content-Disposition', `inline; filename="EIRPLUS_Preliqui_${pre.numeroControl}.pdf"`)
+  return response.send(pdfBuffer)
   }
 }

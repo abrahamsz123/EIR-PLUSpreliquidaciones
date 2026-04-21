@@ -48,7 +48,7 @@ export default function VerPreliquidacion({
   const formatViaje = () => {
     const buque = house.master?.viaje?.buque?.nombre || ''
     const codigo = house.master?.viaje?.codigo_viaje || house.master?.viaje?.codigo || ''
-    return `${buque} V/${codigo}`
+    return `${buque} ${codigo}`
   }
 
   const labelIva = `(${ (Number(calculos.tasaIva) * 100).toFixed(0) }%)`
@@ -240,7 +240,12 @@ export default function VerPreliquidacion({
 
       <div className="flex justify-center gap-6 pt-10 no-print pb-24">
           <button onClick={() => window.history.back()} className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-400 hover:text-slate-600 transition-all"><ArrowLeft size={16}/> Volver al historial</button>
-          <button onClick={() => window.print()} className="px-12 py-4 bg-slate-900 text-white rounded-2xl shadow-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-3 hover:bg-black transition-all animate-in fade-in zoom-in duration-500"><Printer size={18}/> Imprimir Copia Fiel</button>
+          <button 
+              onClick={() => window.open(`/dashboard/preliqui/pdf/${id}`, '_blank')} 
+              className="px-12 py-4 bg-slate-900 text-white rounded-2xl shadow-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-3 hover:bg-black transition-all active:scale-95"
+          >
+              <Printer size={18}/> IMPRIMIR DOCUMENTO
+          </button>
       </div>
     </div>
   )

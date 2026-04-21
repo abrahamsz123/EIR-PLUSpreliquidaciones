@@ -21,7 +21,7 @@ export default class Preliquidacion extends BaseModel {
   @column()
   declare numeroControl: string
 
-  @column.date()
+  @column.dateTime() 
   declare fechaSolicitud: DateTime
 
   @column.date()

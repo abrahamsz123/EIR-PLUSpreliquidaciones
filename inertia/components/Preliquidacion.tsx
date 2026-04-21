@@ -78,7 +78,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
   const formatViaje = () => {
     const buque = house.master?.viaje?.buque?.nombre || ''
     const codigo = house.master?.viaje?.codigo_viaje || house.master?.viaje?.codigo || ''
-    return `${buque} V/${codigo}`
+    return `${buque} ${codigo}`
   }
 
   const gastosAgrupados = (incGastosEq ? gastosEq : []).reduce((acc: any, g: any) => {
@@ -176,8 +176,8 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
             </div>
           </div>
           <div className="col-span-12 md:col-span-3 space-y-6 text-right">
-            <div><span className={labelClass}>RIF</span><span className={valueStrong}>{house.consolidador?.rif}</span></div>
-            <div><span className={labelClass}>RIF</span><span className={valueStrong}>{house.consignatario?.rif}</span></div>
+            <div><span className={labelClass}>RIF</span><span className={valueStrong}>{house.consolidador?.tipoPersona}-{house.consolidador?.rif}</span></div>
+            <div><span className={labelClass}>RIF</span><span className={valueStrong}>{house.consignatario?.tipoPersona}-{house.consignatario?.rif}</span></div>
             <div><span className={labelClass}>Fecha de Solicitud</span><span className={valueStrong}>{visualSolicitud}</span></div>
             <div><span className={labelClass}>Fecha de Devolución</span><span className={valueStrong}>{formatDate(fechaHasta)}</span></div>
           </div>
