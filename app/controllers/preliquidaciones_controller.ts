@@ -322,7 +322,7 @@ export default class PreliquidacionesController {
     }
 
     await trx.commit()
-    return response.json({ success: true, numeroControl: pre.numeroControl, status: pre.status })
+    return response.json({ success: true, id: pre.id, numeroControl: pre.numeroControl, status: pre.status })
 
   } catch (error: any) {
     await trx.rollback()
@@ -464,11 +464,14 @@ export default class PreliquidacionesController {
       .setLocale('es')
       .toFormat('dd-MM-yyyy hh:mm:ss a')
 
+  const labelIva = `${(Number(pre.tasaIvaUsada) * 100).toFixed(0)}%`
+
   const data = {
     pre,
     logo: logoBase64,
     simbolo,
     horaSolicitud,
+    labelIva,
     viajeTexto: `${pre.house.master.viaje.buque.nombre} ${pre.house.master.viaje.codigo || pre.house.master.viaje.codigo || ''}`,
     // SECCIONES ACTIVAS
     demoras: pre.equipos.filter(e => Number(e.montoDemora) > 0),

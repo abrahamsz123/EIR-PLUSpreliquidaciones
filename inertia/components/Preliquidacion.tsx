@@ -19,7 +19,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
 
   // --- ESTADOS PARA GUARDADO ---
   const [guardado, setGuardado] = useState(false) 
-  const [infoGuardada, setInfoGuardada] = useState({ numero: '', status: '' })
+  const [infoGuardada, setInfoGuardada] = useState({ id: '', numero: '', status: '' })
   const [mensajeExito, setMensajeExito] = useState(false)
 
   // --- B. MOTOR DE CONVERSIÓN ---
@@ -105,7 +105,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
       })
 
       if (response.data.success) {
-        setInfoGuardada({ numero: response.data.numeroControl, status: response.data.status })
+        setInfoGuardada({ id: response.data.id, numero: response.data.numeroControl, status: response.data.status })
         setGuardado(true)
         setMensajeExito(true)
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -302,7 +302,12 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
           {!guardado ? (
             <button onClick={handleGuardar} className="px-12 py-4 bg-emerald-600 text-white rounded-2xl shadow-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-3 hover:bg-emerald-700 transition-all active:scale-95 shadow-emerald-100"><Save size={18}/> Guardar Preliquidación</button>
           ) : (
-            <button onClick={() => window.print()} className="px-12 py-4 bg-slate-900 text-white rounded-2xl shadow-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-3 hover:bg-black transition-all active:scale-95"><Printer size={18}/> Imprimir Preliquidación</button>
+            <button 
+              onClick={() => window.open(`/dashboard/preliqui/pdf/${infoGuardada.id}`, '_blank')} 
+              className="px-12 py-4 bg-slate-900 text-white rounded-2xl shadow-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-3 hover:bg-black transition-all active:scale-95"
+            >
+              <Printer size={18}/> Imprimir Preliquidación Oficial
+            </button>
           )}
       </div>
     </div>

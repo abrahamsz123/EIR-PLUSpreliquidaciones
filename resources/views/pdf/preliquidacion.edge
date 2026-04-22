@@ -132,7 +132,7 @@
     @if(gastosBl.length > 0)
     <div class="section-title">Gastos por BL</div>
     <table class="data-table">
-        <thead><tr><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA 16% ({{ simbolo }})</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
+        <thead><tr><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA {{ labelIva }} ({{ simbolo }})</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
         <tbody>
             @each(g in gastosBl)
             <tr><td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="right">{{ fM(g.montoConvertido) }}</td></tr>
@@ -145,11 +145,16 @@
     @if(gastosEq.length > 0)
     <div class="section-title">Gastos por Equipo</div>
     <table class="data-table">
-        <thead><tr><th>Tipo</th><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA 16% ({{ simbolo }})</th><th align="center">Cant.</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
+        <thead><tr><th>Tipo</th><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA {{ labelIva }} ({{ simbolo }})</th><th align="center">Cant.</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
         <tbody>
             @each(siglas in Object.keys(gastosAgrupados))
-                @each(g in gastosAgrupados[siglas])
-                <tr><td>{{ siglas }}</td><td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="center">{{ g.cantidad }}</td><td align="right">{{ fM(g.montoConvertido) }}</td></tr>
+                @each((g, index) in gastosAgrupados[siglas])
+                <tr>
+                    @if(index === 0)
+                    <td rowspan="{{ gastosAgrupados[siglas].length }}" align="center" style="vertical-align: middle; background: #fafafa;">{{ siglas }}</td>
+                    @end
+                    <td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="center">{{ g.cantidad }}</td><td align="right">{{ fM(g.montoConvertido) }}</td>
+                </tr>
                 @end
             @end
             <tr class="tr-total"><td colspan="5" align="right">Total</td><td align="right">{{ fM(pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO').reduce((acc, cur) => acc + Number(cur.montoConvertido), 0)) }}</td></tr>
@@ -164,7 +169,7 @@
                 <p>BANCO PROVINCIAL CTA CTE 0108-2425-73-0100061047</p>
                 <p>BANCO MERCANTIL CTA CTE 0105-0114-81-1114162086</p>
                 <p>BANCO AMIGA CTA CTE 0172-0111-5911-1875-4587</p>
-                <p>BANCO AMIGA CTA CTE 0172-0111-5911-1875-4587</p>
+                <p>BANESCO CTA CTE 0134-0331-7133-11073867</p>
             </div>
             <p style="font-size: 7.5px; text-align: justify; font-weight: 900; text-transform: uppercase;">
                 NOTA IMPORTANTE: A título informativo, los pagos se deben realizar por transferencia bancaria desde cuenta Jurídica a Jurídica, las realizadas desde cualquier banco de Persona Natural a Jurídica, estos, nos refleja una comisión del 1.50% del total transferido, los cuales deberán pagar cuando sea el caso.
@@ -178,7 +183,7 @@
             </div>
             <div class="box-bordered" style="background: #eee;">
                 <div class="summary-row"><span class="s-label">Sub-Total</span><span class="s-value">{{ fM(pre.subTotal) }}</span></div>
-                <div class="summary-row"><span class="s-label">IVA 16%</span><span class="s-value">{{ fM(pre.ivaTotal) }}</span></div>
+                <div class="summary-row"><span class="s-label">IVA {{ labelIva }}</span><span class="s-value">{{ fM(pre.ivaTotal) }}</span></div>
                 <div class="summary-row total-line"><span>Total Preliquidación</span><span class="s-value">{{ fM(pre.totalGeneral) }}</span></div>
                 <div class="summary-row" style="font-size:13px; margin-top: 2px;">
                     <span class="s-label" style="font-weight: 900;">Total a Pagar</span>
