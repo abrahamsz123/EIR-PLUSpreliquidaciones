@@ -167,8 +167,7 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
         </div>
         <table className="w-full text-left font-mono text-[11px]">
           <thead className="bg-slate-900 text-white uppercase font-black">
-            <tr><th className="px-6 py-4">Equipo</th><th className="px-4 py-4 text-center">Libres</th><th className="px-4 py-4 text-center">Desde</th><th className="px-4 py-4 text-center">Hasta</th><th className="px-4 py-4 text-center">Días</th><th className="px-4 py-4 text-center">Demora</th><th className="px-6 py-4 text-right">Monto</th></tr>
-          </thead>
+            <tr><th className="px-6 py-4">Equipo</th><th className="px-4 py-4 text-center">Libres</th><th className="px-4 py-4 text-center">Desde</th><th className="px-4 py-4 text-center">Hasta</th><th className="px-4 py-4 text-center">Días</th><th className="px-4 py-4 text-center">Demora</th><th className="px-4 py-4 text-center">Tarifa ($)</th><th className="px-6 py-4 text-right">Monto</th></tr>          </thead>
           <tbody className="divide-y divide-slate-100">
             {equipos.map((eq: any) => {
               const res = calcularDemoraAutomatica(eq)
@@ -181,6 +180,9 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
                   <td className="px-4 py-5 text-center">{res.diasPasados}</td>
                   <td className="px-4 py-5 text-center">
                     <span className={`px-3 py-1 rounded-full text-white ${res.diasDemora > 0 ? 'bg-red-600' : 'bg-slate-200 text-slate-400'}`}>{res.diasDemora}</span>
+                  </td>
+                  <td className="px-4 py-5 text-center text-[10px] leading-tight text-slate-500">
+                      {res.tarifa}
                   </td>
                   <td className="px-6 py-5 text-right">$ {res.monto.toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
                 </tr>

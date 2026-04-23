@@ -237,7 +237,8 @@ export default class PreliquidacionesController {
     pre.usuarioId = auth.user?.id || 1 
     pre.status = 'Creado'
     pre.moneda = data.moneda
-    pre.tasaCambio = data.tasaBcv
+    pre.tasaDolar = data.tasaBcv   // Ahora usamos .tasaDolar
+    pre.tasaEuro = data.tasaEurBcv // Ahora usamos .tasaEuro
     pre.fechaSolicitud = DateTime.now().setZone('America/Caracas')
     pre.fechaDevolucion = DateTime.fromISO(data.fechaHasta)
     
@@ -406,7 +407,7 @@ export default class PreliquidacionesController {
       })),
     fechaHasta: pre.fechaDevolucion.toISODate(),
     fechaSolicitud: pre.fechaSolicitud.toISODate(),
-    bcvRates: { usd: pre.tasaCambio, eur: 0 },
+    bcvRates: { usd: pre.tasaDolar, eur: pre.tasaEuro },
     monedaGuardada: pre.moneda,
     calculos: {
       baseImponible: pre.baseImponibleTotal,
@@ -448,14 +449,22 @@ export default class PreliquidacionesController {
     logoBase64 = `data:image/jpeg;base64,${bitmap.toString('base64')}`
   } catch (e) { console.error("Logo error") }
 
-  const tasa = pre.tasaCambio
+  const tasaDolar = pre.tasaDolar
+  const tasaEuro = pre.tasaEuro
   const moneda = pre.moneda
-  const simbolo = moneda === 'Bolivar' ? 'Bs' : '$'
+  const simbolo = moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')
 
   const fM = (m: number) => {
-    const valor = moneda === 'Bolivar' ? m * tasa : m
-    const limpio = isNaN(Number(valor)) ? 0 : Number(valor)
-    return limpio.toLocaleString('en-US', { minimumFractionDigits: 2 })
+  let valor = Number(m)
+  if (moneda === 'Bolivar') {
+    valor = m * tasaDolar
+  } else if (moneda === 'Euro') {
+    // Triangulación oficial: (Monto $ * Tasa USD) / Tasa EUR
+    valor = (m * tasaDolar) / (tasaEuro || 1)
+  }
+  
+  const limpio = isNaN(Number(valor)) ? 0 : Number(valor)
+  return limpio.toLocaleString('en-US', { minimumFractionDigits: 2 })
   }
 
   // SOLUCIÓN HORA EXACTA: Usamos createdAt en lugar de fechaSolicitud

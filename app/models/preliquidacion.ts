@@ -34,7 +34,10 @@ export default class Preliquidacion extends BaseModel {
   declare moneda: string
 
   @column()
-  declare tasaCambio: number
+  declare tasaDolar: number // Cambiado de tasaCambio a tasaDolar
+
+  @column()
+  declare tasaEuro: number // Nueva columna
 
   @column()
   declare baseImponibleTotal: number

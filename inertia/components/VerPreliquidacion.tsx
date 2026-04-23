@@ -27,15 +27,20 @@ export default function VerPreliquidacion({
   }
 
   const convert = (montoUsd: number) => {
-    let valorFinal = Number(montoUsd)
-    let simbolo = '$'
-    if (moneda === 'Bolivar') {
-      valorFinal = montoUsd * (tasaHistorica || 1); simbolo = 'Bs'
-    } else if (moneda === 'Euro') {
-      const enBs = montoUsd * (tasaHistorica || 1)
-      valorFinal = enBs / (bcvRates?.eur || 1); simbolo = '€'
-    }
-    return { texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2 })}` }
+  let valorFinal = Number(montoUsd)
+  let simbolo = '$'
+  
+  if (moneda === 'Bolivar') {
+    valorFinal = montoUsd * (tasaHistorica || 1)
+    simbolo = 'Bs'
+  } else if (moneda === 'Euro') {
+    // TRIANGULACIÓN: (Monto $ * Tasa USD) / Tasa EUR
+    const enBs = montoUsd * (tasaHistorica || 1)
+    valorFinal = enBs / (bcvRates?.eur || 1) // bcvRates.eur ya no es 0
+    simbolo = '€'
+  }
+  
+  return { texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2 })}` }
   }
 
   const formatFechaBDD = (fechaStr: string) => {
@@ -77,10 +82,14 @@ export default function VerPreliquidacion({
           <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2"><Lock size={12}/> Moneda</div>
           <div className="px-4 py-2 text-sm font-black text-slate-700 text-center uppercase">{moneda}</div>
         </div>
-        <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-48 opacity-80">
-          <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2"><TrendingUp size={12}/> Tasa Aplicada</div>
-          <div className="px-4 py-2 text-sm font-black text-slate-900 text-center">
-            {tasaHistorica > 0 ? `${tasaHistorica.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs` : '----'}
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-64 opacity-80">
+          <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2">
+            <TrendingUp size={12}/> Tasas Aplicadas 
+          </div>
+          <div className="px-4 py-2 text-[11px] font-black text-slate-900 text-center flex justify-around">
+            <div>USD: {bcvRates?.usd?.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs</div>
+            <div className="text-slate-300">|</div>
+            <div>EUR: {bcvRates?.eur?.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs</div>
           </div>
         </div>
       </div>

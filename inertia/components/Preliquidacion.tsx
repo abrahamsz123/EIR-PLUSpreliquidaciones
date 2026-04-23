@@ -38,7 +38,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
   useEffect(() => {
     if (moneda === 'Bolivar') setTasaActiva(bcvRates?.usd || 0)
     else if (moneda === 'Euro') setTasaActiva(bcvRates?.eur || 0)
-    else setTasaActiva(0)
+    else setTasaActiva(bcvRates?.usd || 0) // Por defecto mostramos la del Dólar
   }, [moneda, bcvRates])
 
   // --- C. MOTOR DE CÁLCULO DINÁMICO ---
@@ -94,7 +94,8 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
       const response = await axios.post('/dashboard/preliqui/guardar', {
         houseId: house.id,
         moneda,
-        tasaBcv: tasaActiva,
+        tasaBcv: bcvRates?.usd || 0,    // Se guardará en tasa_dolar
+        tasaEurBcv: bcvRates?.eur || 0, // Se guardará en tasa_euro
         fechaHasta,
         incDemora, incSeguro, incGastosBl, incGastosEq,
         demorasFull: demoras,
