@@ -1,15 +1,66 @@
-import { useState, useEffect } from 'react'
-import axios from 'axios' // Usamos axios para guardar sin recargar la página
+import { useState, useEffect, useMemo } from 'react'
+import axios from 'axios' 
 import { 
   FileText, Clock, ShieldCheck, ClipboardList, 
-  Truck, Printer, ArrowLeft, DollarSign, Coins, TrendingUp, Save, CheckCircle2 
+  Truck, Printer, ArrowLeft, DollarSign, Coins, TrendingUp, Save, CheckCircle2,
+  Edit3, Plus,
 } from 'lucide-react'
 
 export default function Preliquidacion({ house, demoras, seguros, gastosBl, gastosEq, calculos, fechaHasta, bcvRates }: any) {
   
+  // --- LÓGICA DE COMPROBACIÓN DE FECHA ---
+  const [timestampSolicitud] = useState(new Date())
+  const visualSolicitud = timestampSolicitud.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  
+  const esHoy = useMemo(() => {
+    const hoyStr = timestampSolicitud.toISOString().split('T')[0]
+    const devolucionStr = fechaHasta.split('T')[0]
+    return hoyStr === devolucionStr
+  }, [fechaHasta, timestampSolicitud])
+
+  // --- ESTADOS PARA TASAS MANUALES ---
+  const [showModal, setShowModal] = useState(false)
+  const [manualUsd, setManualUsd] = useState('')
+  const [manualEur, setManualEur] = useState('')
+  const [tasasConfirmadas, setTasasConfirmadas] = useState(false)
+
   // --- A. ESTADO DE MONEDA Y TASA REAL ---
   const [moneda, setMoneda] = useState('Dolar')
   const [tasaActiva, setTasaActiva] = useState(0)
+
+  // --- LÓGICA DE TASAS DE REFERENCIA ---
+  const refUsd = esHoy ? (bcvRates?.usd || 0) : (tasasConfirmadas ? Number(manualUsd) : 0)
+  const refEur = esHoy ? (bcvRates?.eur || 0) : (tasasConfirmadas && manualEur ? Number(manualEur) : 0)
+
+  // --- PROTECCIÓN DE SELECCIÓN DE MONEDA ---
+  useEffect(() => {
+    if (moneda === 'Bolivar' && refUsd === 0) setMoneda('Dolar')
+    if (moneda === 'Euro' && (refUsd === 0 || refEur === 0)) setMoneda('Dolar')
+  }, [refUsd, refEur, moneda])
+
+  // --- B. MOTOR DE CONVERSIÓN ---
+  const convert = (montoUsd: number) => {
+    let valorFinal = Number(montoUsd)
+    let simbolo = '$'
+
+    if (moneda === 'Bolivar') {
+      valorFinal = montoUsd * (refUsd || 1)
+      simbolo = 'Bs'
+    } else if (moneda === 'Euro') {
+      if (refUsd && refEur) {
+        const enBs = montoUsd * refUsd
+        valorFinal = enBs / refEur
+        simbolo = '€'
+      }
+    }
+    return { texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, puro: valorFinal }
+  }
+
+  useEffect(() => {
+    if (moneda === 'Bolivar') setTasaActiva(refUsd)
+    else if (moneda === 'Euro') setTasaActiva(refEur)
+    else setTasaActiva(refUsd)
+  }, [moneda, refUsd, refEur])
 
   // --- ESTADOS DE INCLUSIÓN POR SECCIÓN ---
   const [incDemora, setIncDemora] = useState(true)
@@ -21,25 +72,6 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
   const [guardado, setGuardado] = useState(false) 
   const [infoGuardada, setInfoGuardada] = useState({ id: '', numero: '', status: '' })
   const [mensajeExito, setMensajeExito] = useState(false)
-
-  // --- B. MOTOR DE CONVERSIÓN ---
-  const convert = (montoUsd: number) => {
-    let valorFinal = Number(montoUsd)
-    let simbolo = '$'
-    if (moneda === 'Bolivar') {
-      valorFinal = montoUsd * (bcvRates?.usd || 1); simbolo = 'Bs'
-    } else if (moneda === 'Euro') {
-      const enBs = montoUsd * (bcvRates?.usd || 1)
-      valorFinal = enBs / (bcvRates?.eur || 1); simbolo = '€'
-    }
-    return { texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, puro: valorFinal }
-  }
-
-  useEffect(() => {
-    if (moneda === 'Bolivar') setTasaActiva(bcvRates?.usd || 0)
-    else if (moneda === 'Euro') setTasaActiva(bcvRates?.eur || 0)
-    else setTasaActiva(bcvRates?.usd || 0) // Por defecto mostramos la del Dólar
-  }, [moneda, bcvRates])
 
   // --- C. MOTOR DE CÁLCULO DINÁMICO ---
   const tasaIvaRef = Number(calculos.tasaIva)
@@ -66,9 +98,6 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
   const valueStrong = "text-slate-900 font-black uppercase text-[12px] block mt-1"
   const headerBlue = "bg-[#1d63b8] px-10 py-5 text-white flex items-center justify-between"
 
-  const [timestampSolicitud] = useState(new Date())
-  const visualSolicitud = timestampSolicitud.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-
   const formatDate = (dateStr: string) => {
     if (!dateStr) return '---'
     const [y, m, d] = dateStr.split('T')[0].split('-')
@@ -86,16 +115,25 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
     acc[g.tipo].push(g); return acc
   }, {})
 
-  // --- E. FUNCIÓN DE GUARDADO ---
+  // --- E. FUNCIÓN DE GUARDADO CORREGIDA ---
   const handleGuardar = async () => {
+    if (!esHoy && moneda !== 'Dolar' && !tasasConfirmadas) {
+        alert("Debe configurar las tasas manuales para usar esta moneda.");
+        return;
+    }
+
     if (!window.confirm('¿Deseas guardar esta preliquidación con la selección actual?')) return
 
     try {
       const response = await axios.post('/dashboard/preliqui/guardar', {
         houseId: house.id,
         moneda,
-        tasaBcv: bcvRates?.usd || 0,    // Se guardará en tasa_dolar
-        tasaEurBcv: bcvRates?.eur || 0, // Se guardará en tasa_euro
+        
+        // CORRECCIÓN: Usamos refUsd para la columna de Dólar y refEur para la de Euro
+        // Si la moneda es 'Dolar', enviamos NULL a ambas para mayor limpieza
+        tasaBcv: moneda === 'Dolar' ? null : (refUsd > 0 ? refUsd : null),
+        tasaEurBcv: (moneda === 'Euro' && refEur > 0) ? refEur : null,
+
         fechaHasta,
         incDemora, incSeguro, incGastosBl, incGastosEq,
         demorasFull: demoras,
@@ -120,6 +158,62 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
   return (
     <div className="max-w-7xl mx-auto space-y-10 animate-in fade-in zoom-in-95 duration-500 pb-20 text-slate-900 font-black">
       
+      {/* MODAL DE TASAS MANUALES */}
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden border-2 border-slate-100 animate-in zoom-in-95">
+            <div className="bg-[#1d63b8] p-8 text-white">
+              <div className="flex items-center gap-3">
+                <TrendingUp size={24}/>
+                <h3 className="text-sm font-black uppercase tracking-widest">Tasas de Cambio Manual</h3>
+              </div>
+              <p className="text-[9px] font-bold text-blue-100 uppercase mt-2">Ingresa las tasas para la fecha: {formatDate(fechaHasta)}</p>
+            </div>
+            <div className="p-8 space-y-6">
+              <div>
+                <label className={labelClass + " mb-2"}>Tasa Dólar (Bs.) *</label>
+                <div className="relative">
+                    <DollarSign size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input 
+                    type="number" step="0.0001"
+                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl py-4 pl-12 pr-4 text-sm font-black outline-none focus:border-blue-500 transition-all"
+                    value={manualUsd}
+                    placeholder="0.0000"
+                    onChange={(e) => setManualUsd(e.target.value)}
+                    />
+                </div>
+              </div>
+              <div>
+                <label className={labelClass + " mb-2"}>Tasa Euro (Bs.) - Opcional</label>
+                <div className="relative">
+                    <Coins size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input 
+                    type="number" step="0.0001"
+                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl py-4 pl-12 pr-4 text-sm font-black outline-none focus:border-blue-500 transition-all"
+                    value={manualEur}
+                    placeholder="Dejar vacío si no aplica"
+                    onChange={(e) => setManualEur(e.target.value)}
+                    />
+                </div>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => setShowModal(false)} className="flex-1 py-4 text-[10px] font-black uppercase text-slate-400 hover:text-slate-600 transition-all">Cancelar</button>
+                <button 
+                  onClick={() => {
+                    if(!manualUsd || Number(manualUsd) <= 0) return alert("La tasa dólar es obligatoria.");
+                    setTasasConfirmadas(true);
+                    setShowModal(false);
+                  }}
+                  className="flex-1 py-4 bg-[#1d63b8] text-white rounded-2xl text-[10px] font-black uppercase shadow-lg active:scale-95 transition-all"
+                >
+                  Guardar Tasas
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MENSAJE VERDE DE ÉXITO */}
       {mensajeExito && (
         <div className="bg-emerald-500 text-white p-6 rounded-[2.5rem] shadow-xl flex items-center gap-4 animate-in slide-in-from-top-10 duration-500 no-print">
@@ -132,16 +226,47 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
       )}
 
       {/* SELECTORES SUPERIORES */}
-      <div className="flex justify-end gap-4 no-print">
+      <div className="flex justify-end gap-4 no-print items-center">
+        
+        {!esHoy && !guardado && (
+          <button 
+            onClick={() => setShowModal(true)}
+            className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-[10px] uppercase transition-all shadow-lg active:scale-95 ${
+              tasasConfirmadas 
+              ? 'bg-amber-100 text-amber-700 border-2 border-amber-200 hover:bg-amber-200' 
+              : 'bg-amber-600 text-white hover:bg-amber-700 animate-pulse'
+            }`}
+          >
+            {tasasConfirmadas ? <Edit3 size={14}/> : <Plus size={14}/>}
+            {tasasConfirmadas ? 'Editar Tasas Manuales' : 'Agregar Tasas Manuales'}
+          </button>
+        )}
+
         <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-40">
           <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2"><Coins size={12}/> Moneda</div>
-          <select value={moneda} onChange={(e) => setMoneda(e.target.value)} disabled={guardado} className="w-full px-4 py-2 text-sm font-black text-slate-700 bg-transparent outline-none cursor-pointer disabled:opacity-50">
-            <option value="Dolar">Dolar ($)</option><option value="Bolivar">Bolivar (Bs)</option><option value="Euro">Euro (€)</option>
+          <select 
+            value={moneda} 
+            onChange={(e) => setMoneda(e.target.value)} 
+            disabled={guardado} 
+            className="w-full px-4 py-2 text-sm font-black text-slate-700 bg-transparent outline-none cursor-pointer disabled:opacity-50"
+          >
+            <option value="Dolar">Dolar ($)</option>
+            <option value="Bolivar" disabled={!esHoy && !tasasConfirmadas}>
+                Bolivar (Bs) {!esHoy && !tasasConfirmadas && '(N/A)'}
+            </option>
+            <option value="Euro" disabled={refEur === 0}>
+                Euro (€) {refEur === 0 && '(N/A)'}
+            </option>
           </select>
         </div>
+
         <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-48">
-          <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2"><TrendingUp size={12}/> Tasa BCV del dia</div>
-          <div className="px-4 py-2 text-sm font-black text-slate-900 text-center">{moneda === 'Dolar' ? '----' : `${tasaActiva.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs`}</div>
+          <div className={`${esHoy ? 'bg-[#1d63b8]' : 'bg-amber-600'} px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2`}>
+            <TrendingUp size={12}/> Tasa Aplicada
+          </div>
+          <div className="px-4 py-2 text-sm font-black text-slate-900 text-center">
+            {refUsd === 0 ? '----' : `${tasaActiva.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs`}
+          </div>
         </div>
       </div>
 
@@ -307,7 +432,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
               onClick={() => window.open(`/dashboard/preliqui/pdf/${infoGuardada.id}`, '_blank')} 
               className="px-12 py-4 bg-slate-900 text-white rounded-2xl shadow-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-3 hover:bg-black transition-all active:scale-95"
             >
-              <Printer size={18}/> Imprimir Preliquidación Oficial
+              <Printer size={18}/> Imprimir Preliquidación 
             </button>
           )}
       </div>

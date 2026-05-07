@@ -82,14 +82,26 @@ export default function VerPreliquidacion({
           <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2"><Lock size={12}/> Moneda</div>
           <div className="px-4 py-2 text-sm font-black text-slate-700 text-center uppercase">{moneda}</div>
         </div>
-        <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-64 opacity-80">
+
+        {/* CASILLA DE TASAS DINÁMICA CON N/A */}
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-auto min-w-[18rem] opacity-80">
           <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2">
             <TrendingUp size={12}/> Tasas Aplicadas 
           </div>
-          <div className="px-4 py-2 text-[11px] font-black text-slate-900 text-center flex justify-around">
-            <div>USD: {bcvRates?.usd?.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs</div>
-            <div className="text-slate-300">|</div>
-            <div>EUR: {bcvRates?.eur?.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs</div>
+          <div className="px-6 py-2 text-[11px] font-black text-slate-900 text-center flex items-center justify-around gap-4">
+            <div>
+              USD: {bcvRates?.usd 
+                ? `${Number(bcvRates.usd).toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs` 
+                : 'N/A'
+              }
+            </div>
+            <div className="text-slate-300 font-light">|</div>
+            <div>
+              EUR: {bcvRates?.eur 
+                ? `${Number(bcvRates.eur).toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs` 
+                : 'N/A'
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -110,7 +122,7 @@ export default function VerPreliquidacion({
               ) : (
                 <div className="bg-white px-2 py-1 rounded-full flex items-center gap-1 shadow-inner no-print">
                   <select value={nuevoStatus} onChange={(e) => setNuevoStatus(e.target.value)} className="bg-transparent text-slate-900 text-[10px] font-black uppercase outline-none px-2 py-1 cursor-pointer">
-                    <option value="Creado">Creado</option><option value="Finalizada">Finalizada</option><option value="Anulado">Anulado</option>
+                    <option value="Creado">Creado</option><option value="Facturada">Facturada</option><option value="Finalizada">Finalizada</option><option value="Anulado">Anulado</option>
                   </select>
                   <button onClick={handleGuardarStatus} className="p-1 bg-emerald-500 text-white rounded-full"><Check size={12}/></button>
                   <button onClick={() => setEditando(false)} className="p-1 bg-rose-500 text-white rounded-full"><X size={12}/></button>

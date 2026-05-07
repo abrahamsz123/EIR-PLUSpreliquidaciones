@@ -1,27 +1,56 @@
-import { useState } from 'react'
-import { UserPlus, ArrowLeft, Save, FileStack, Plus } from 'lucide-react'
+import { useState, useMemo, useRef, useEffect } from 'react'
+import { UserPlus, ArrowLeft, Save, FileStack, Plus, ChevronDown, } from 'lucide-react'
 import { Link, useForm } from '@inertiajs/react'
 import ModalCrearEmbarcador from './CrearEmbarcador'
 import ModalCrearPuerto from './CrearPuerto' 
-import ModalCrearConsignatario from './CrearConsignatario' // Nuevo modal importado
+import ModalCrearConsignatario from './CrearConsignatario'
 
 export default function CrearBLMaster({ viaje, puertos, entidades }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isModalPuertoOpen, setIsModalPuertoOpen] = useState(false)
-  const [isModalConsignatarioOpen, setIsModalConsignatarioOpen] = useState(false) // Nuevo estado
-  
+  const [isModalConsignatarioOpen, setIsModalConsignatarioOpen] = useState(false)
+
+  // Estados para el filtro de Puerto
+  const [searchTermPuerto, setSearchTermPuerto] = useState('')
+  const [isOpenPuerto, setIsOpenPuerto] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
   const { data, setData, post, processing } = useForm({
     viajeId: viaje.id,
     codigoBl: '',
     embarcadorId: '',
     puertoEmbarqueId: '', 
     consignatarioId: '',
-    // Se arrastra la fecha del viaje directamente
     fechaAtraque: viaje.fecha_atraque || viaje.fechaAtraque || '', 
     fechaFinOperaciones: '',
     referenciaViaje: '' 
   })
-  
+
+  // Lógica para cerrar el desplegable si se hace click afuera
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpenPuerto(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  // Filtrado de puertos según lo que el usuario escribe
+  const filteredPuertos = useMemo(() => {
+    if (!searchTermPuerto) return puertos
+    return puertos?.filter((p: any) =>
+      p.nombre.toLowerCase().includes(searchTermPuerto.toLowerCase())
+    )
+  }, [searchTermPuerto, puertos])
+
+  // Obtener el nombre del puerto seleccionado para mostrarlo en el input
+  const selectedPuertoNombre = useMemo(() => {
+    const puerto = puertos?.find((p: any) => p.id === data.puertoEmbarqueId)
+    return puerto ? puerto.nombre : ''
+  }, [data.puertoEmbarqueId, puertos])
+
   const labelStyle = "block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide"
   const inputStyle = "w-full border border-gray-300 rounded-md px-4 py-2.5 bg-white shadow-sm outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 disabled:bg-gray-50 transition-all"
   const selectStyle = "w-full border border-gray-300 rounded-md px-4 py-2.5 bg-white shadow-sm outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
@@ -63,7 +92,6 @@ export default function CrearBLMaster({ viaje, puertos, entidades }: any) {
                 required
               >
                 <option value="" disabled>Seleccione embarcador...</option>
-                {/* FILTRADO: Solo mostramos entidades de tipo EMBARCADOR */}
                 {entidades?.filter((e: any) => e.tipoEntidad === 'EMBARCADOR').map((e: any) => (
                   <option key={e.id} value={e.id}>{e.nombre}</option>
                 ))}
@@ -84,17 +112,49 @@ export default function CrearBLMaster({ viaje, puertos, entidades }: any) {
           <div>
             <label className={labelStyle}>Puerto Embarque *</label>
             <div className="flex gap-3">
-              <select 
-                className={selectStyle} 
-                value={data.puertoEmbarqueId}
-                onChange={e => setData('puertoEmbarqueId', e.target.value)}
-                required
-              >
-                <option value="" disabled>Seleccione puerto...</option>
-                {puertos?.map((p: any) => (
-                  <option key={p.id} value={p.id}>{p.nombre}</option>
-                ))}
-              </select>
+              {/* BUSCADOR FILTRABLE DE PUERTO */}
+              <div className="relative flex-1" ref={dropdownRef}>
+                <div className="relative">
+                  <input
+                    type="text"
+                    className={inputStyle}
+                    placeholder="Buscar puerto..."
+                    value={isOpenPuerto ? searchTermPuerto : (selectedPuertoNombre || searchTermPuerto)}
+                    onFocus={() => {
+                      setIsOpenPuerto(true)
+                      setSearchTermPuerto('')
+                    }}
+                    onChange={(e) => setSearchTermPuerto(e.target.value.toUpperCase())}
+                  />
+                  <ChevronDown 
+                    size={18} 
+                    className={`absolute right-3 top-3 text-gray-400 transition-transform ${isOpenPuerto ? 'rotate-180' : ''}`}
+                  />
+                </div>
+
+                {isOpenPuerto && (
+                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-xl max-h-60 overflow-y-auto">
+                    {filteredPuertos.length > 0 ? (
+                      filteredPuertos.map((p: any) => (
+                        <div
+                          key={p.id}
+                          className="px-4 py-2.5 hover:bg-blue-600 hover:text-white cursor-pointer text-gray-700 font-medium transition-colors"
+                          onClick={() => {
+                            setData('puertoEmbarqueId', p.id)
+                            setSearchTermPuerto(p.nombre)
+                            setIsOpenPuerto(false)
+                          }}
+                        >
+                          {p.nombre}
+                        </div>
+                      ))
+                    ) : (
+                      <div className="px-4 py-2 text-gray-500 italic">No se encontraron resultados</div>
+                    )}
+                  </div>
+                )}
+              </div>
+              
               <button 
                 type="button"
                 onClick={() => setIsModalPuertoOpen(true)}
@@ -114,12 +174,10 @@ export default function CrearBLMaster({ viaje, puertos, entidades }: any) {
                 required
                 >
                 <option value="" disabled>Seleccione consignatario...</option>
-                {/* FILTRADO: Solo mostramos entidades de tipo CONSIGNATARIO */}
                 {entidades?.filter((e: any) => e.tipoEntidad === 'CONSIGNATARIO').map((e: any) => (
                     <option key={e.id} value={e.id}>{e.nombre}</option>
                 ))}
                 </select>
-                {/* Nuevo botón para crear Consignatario */}
                 <button 
                 type="button"
                 onClick={() => setIsModalConsignatarioOpen(true)} 
@@ -182,11 +240,8 @@ export default function CrearBLMaster({ viaje, puertos, entidades }: any) {
         </div>
       </form>
 
-      {/* Modales */}
       <ModalCrearEmbarcador isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
-      
       <ModalCrearPuerto isOpen={isModalPuertoOpen} onClose={() => setIsModalPuertoOpen(false)} />
-
       <ModalCrearConsignatario 
         isOpen={isModalConsignatarioOpen} 
         onClose={() => setIsModalConsignatarioOpen(false)} 
