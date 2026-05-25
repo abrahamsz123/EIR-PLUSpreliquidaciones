@@ -153,11 +153,28 @@
                     @if(index === 0)
                     <td rowspan="{{ gastosAgrupados[siglas].length }}" align="center" style="vertical-align: middle; background: #fafafa;">{{ siglas }}</td>
                     @end
-                    <td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="center">{{ g.cantidad }}</td><td align="right">{{ fM(g.montoConvertido) }}</td>
+                    <td>{{ g.concepto }}</td>
+                    
+                    <td align="center">{{ fM(g.montoUnitario) }}</td>
+                    
+                    <td align="center">{{ fM(g.montoIva) }}</td>
+                    
+                    <td align="center">{{ g.cantidad }}</td>
+                    
+                    <td align="right">
+                      @let(totalFilaUsd = (Number(g.montoUnitario) + Number(g.montoIva)) * Number(g.cantidad))
+                      {{ fM(totalFilaUsd) }}
+                    </td>
                 </tr>
                 @end
             @end
-            <tr class="tr-total"><td colspan="5" align="right">Total</td><td align="right">{{ fM(pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO').reduce((acc, cur) => acc + Number(cur.montoConvertido), 0)) }}</td></tr>
+            <tr class="tr-total">
+                <td colspan="5" align="right">Total</td>
+                <td align="right">
+                  @let(totalSeccionUsd = pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO').reduce((acc, cur) => acc + ((Number(cur.montoUnitario) + Number(cur.montoIva)) * Number(cur.cantidad)), 0))
+                  {{ fM(totalSeccionUsd) }}
+                </td>
+            </tr>
         </tbody>
     </table>
     @end

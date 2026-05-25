@@ -216,9 +216,13 @@ export default class PreliquidacionesController {
       const usdText = $('#dolar strong').text().trim().replace(',', '.')
       const eurText = $('#euro strong').text().trim().replace(',', '.')
 
-      return {
-        usd: parseFloat(usdText) || 0,
-        eur: parseFloat(eurText) || 0
+      const usdRaw = parseFloat(usdText) || 0
+      const eurRaw = parseFloat(eurText) || 0
+
+    // 2. Retornamos las tasas aplicando el redondeo matemático estricto a 2 decimales
+    return {
+      usd: Math.round(usdRaw * 100) / 100,
+      eur: Math.round(eurRaw * 100) / 100
       }
     } catch (error: any) { 
       console.error('Error obteniendo tasas BCV:', error.message)
@@ -227,109 +231,125 @@ export default class PreliquidacionesController {
   }
 
   public async guardar({ request, response, auth }: HttpContext) {
-  const data = request.all()
-  const trx = await db.transaction()
+    const data = request.all()
+    const trx = await db.transaction()
 
-  try {
-    // 1. CABECERA (Mantenemos tus líneas originales de asignación)
-    const pre = new Preliquidacion()
-    pre.blHouseId = data.houseId
-    pre.usuarioId = auth.user?.id || 1 
-    pre.status = 'Creado'
-    pre.moneda = data.moneda
-    pre.tasaDolar = data.tasaBcv   // Ahora usamos .tasaDolar
-    pre.tasaEuro = data.tasaEurBcv // Ahora usamos .tasaEuro
-    pre.fechaSolicitud = DateTime.now().setZone('America/Caracas')
-    pre.fechaDevolucion = DateTime.fromISO(data.fechaHasta)
-    
-    // Estos montos vienen recalculados del front según los checkboxes
-    pre.baseImponibleTotal = data.calculos.baseImponible
-    pre.montoExentoTotal = data.calculos.montoExento
-    pre.subTotal = data.calculos.subTotal
-    pre.ivaTotal = data.calculos.iva
-    pre.tasaIvaUsada = data.calculos.tasaIva
-    pre.totalPreliquidacion = data.calculos.total
-    pre.totalGeneral = data.calculos.total
-
-    const lastRecord = await db.from('preliquidaciones').orderBy('id', 'desc').first()
-    const nextNumber = lastRecord ? (Number(lastRecord.numero_control) + 1) : 1
-    pre.numeroControl = String(nextNumber)
-
-    pre.useTransaction(trx)
-    await pre.save()
-
-    // 2. EQUIPOS (Lógica de integridad: Si hay Demora O Seguro, el equipo existe)
-    // Usamos demorasFull para asegurar que recorremos todos los equipos seleccionados
-    if (data.incDemora || data.incSeguro) {
-      for (const item of data.demorasFull) {
-        const infoEq = await Equipo.query().where('codigo_equipo', item.equipo).preload('tipoEquipo').first()
-        const eq = new PreliquidacionEquipo()
-        
-        eq.preliquidacionId = pre.id
-        eq.equipoId = infoEq?.id || item.id
-        eq.codigoEquipo = item.equipo
-        eq.tipoEquipoSiglas = infoEq?.tipoEquipo?.siglas || item.tipo
-        
-        // INTEGRIDAD: Si desmarcó demora, guardamos ceros/nulls pero el registro vive por el seguro
-        eq.diasLibres = data.incDemora ? item.diasLibres : 0
-        eq.diasPasados = data.incDemora ? item.diasPasados : 0
-        eq.diasDemora = data.incDemora ? item.diasDemora : 0
-        eq.fechaDesde = data.incDemora ? (DateTime.fromFormat(item.desde, 'd/M/yyyy') as any) : null
-        eq.fechaHasta = data.incDemora ? (DateTime.fromFormat(item.hasta, 'd/M/yyyy') as any) : null
-        eq.tarifaSnapshot = data.incDemora ? item.tarifa : 'N/A'
-        eq.montoDemora = data.incDemora ? item.monto : 0
-        
-        // SEGURO: Se guarda si la sección está marcada
-        eq.montoSeguro = data.incSeguro ? (data.segurosFull?.find((s: any) => s.equipo === item.equipo)?.monto || 0) : 0
-        
-        eq.useTransaction(trx)
-        await eq.save()
+    try {
+      // --- 1. LÓGICA DE REVERSIÓN A DÓLARES (RECOMENDACIÓN APLICADA) ---
+      // Esta función toma el monto que el usuario ve en pantalla (Bs, € o $)
+      // y lo devuelve a su valor exacto en Dólares con todos sus decimales para la BDD.
+      const reverseToUsd = (montoVisual: number) => {
+        const monto = Number(montoVisual || 0)
+        if (data.moneda === 'Bolivar') {
+          return monto / Number(data.tasaBcv || 1)
+        } else if (data.moneda === 'Euro') {
+          // Triangulación inversa: De Euro a Bs, y de Bs a Dólar
+          const enBs = monto * Number(data.tasaEurBcv || 1)
+          return enBs / Number(data.tasaBcv || 1)
+        }
+        return monto // Si es Dólar, se queda igual
       }
-    }
 
-    // 3. GASTOS (Se guardan solo si su sección está activa)
-    if (data.incGastosBl && data.gastosBl) {
-      for (const g of data.gastosBl) {
-        const dg = new PreliquidacionDetalleGasto()
-        dg.preliquidacionId = pre.id
-        dg.tipoGasto = 'POR_BL'
-        dg.concepto = g.concepto
-        dg.montoOriginal = g.monto
-        dg.montoUnitario = g.monto
-        dg.cantidad = 1
-        dg.montoIva = g.monto * pre.tasaIvaUsada
-        dg.montoConvertido = g.monto * (1 + pre.tasaIvaUsada)
-        dg.useTransaction(trx)
-        await dg.save()
+      // --- 2. GUARDADO DE LA CABECERA ---
+      const pre = new Preliquidacion()
+      pre.blHouseId = data.houseId
+      pre.usuarioId = auth.user?.id || 1 
+      pre.status = 'Creado'
+      pre.moneda = data.moneda
+      pre.tasaDolar = data.tasaBcv   
+      pre.tasaEuro = data.tasaEurBcv 
+      pre.fechaSolicitud = DateTime.now().setZone('America/Caracas')
+      pre.fechaDevolucion = DateTime.fromISO(data.fechaHasta)
+      
+      // Aplicamos la reversión a Dólares para los campos de la base de datos
+      pre.baseImponibleTotal = reverseToUsd(data.calculos.baseImponible)
+      pre.montoExentoTotal = reverseToUsd(data.calculos.montoExento)
+      pre.subTotal = reverseToUsd(data.calculos.subTotal)
+      pre.ivaTotal = reverseToUsd(data.calculos.iva)
+      pre.tasaIvaUsada = data.calculos.tasaIva
+      pre.totalPreliquidacion = reverseToUsd(data.calculos.total)
+      pre.totalGeneral = reverseToUsd(data.calculos.total)
+
+      const lastRecord = await db.from('preliquidaciones').orderBy('id', 'desc').first()
+      const nextNumber = lastRecord ? (Number(lastRecord.numero_control) + 1) : 1
+      pre.numeroControl = String(nextNumber)
+
+      pre.useTransaction(trx)
+      await pre.save()
+
+      // --- 3. GUARDADO DE EQUIPOS ---
+      if (data.incDemora || data.incSeguro) {
+        for (const item of data.demorasFull) {
+          const infoEq = await Equipo.query().where('codigo_equipo', item.equipo).preload('tipoEquipo').first()
+          const eq = new PreliquidacionEquipo()
+          
+          eq.preliquidacionId = pre.id
+          eq.equipoId = infoEq?.id || item.id
+          eq.codigoEquipo = item.equipo
+          eq.tipoEquipoSiglas = infoEq?.tipoEquipo?.siglas || item.tipo
+          
+          eq.diasLibres = data.incDemora ? item.diasLibres : 0
+          eq.diasPasados = data.incDemora ? item.diasPasados : 0
+          eq.diasDemora = data.incDemora ? item.diasDemora : 0
+          eq.fechaDesde = data.incDemora ? (DateTime.fromFormat(item.desde, 'd/M/yyyy') as any) : null
+          eq.fechaHasta = data.incDemora ? (DateTime.fromFormat(item.hasta, 'd/M/yyyy') as any) : null
+          eq.tarifaSnapshot = data.incDemora ? item.tarifa : 'N/A'
+          
+          // Los arrays que vienen de 'demorasFull' y 'segurosFull' ya están en dólares originales, 
+          // así que no necesitan ser revertidos. Se guardan directos.
+          eq.montoDemora = data.incDemora ? item.monto : 0
+          eq.montoSeguro = data.incSeguro ? (data.segurosFull?.find((s: any) => s.equipo === item.equipo)?.monto || 0) : 0
+          
+          eq.useTransaction(trx)
+          await eq.save()
+        }
       }
-    }
 
-    if (data.incGastosEq && data.gastosEq) {
-      for (const g of data.gastosEq) {
-        const dg = new PreliquidacionDetalleGasto()
-        const unitario = Number(g.montoTotal || 0) / Number(g.cantidad || 1)
-        dg.preliquidacionId = pre.id
-        dg.tipoGasto = 'POR_EQUIPO'
-        dg.concepto = g.concepto
-        dg.montoOriginal = unitario
-        dg.montoUnitario = unitario
-        dg.cantidad = g.cantidad
-        dg.montoIva = unitario * pre.tasaIvaUsada
-        dg.montoConvertido = g.montoTotal // Ya viene con IVA si así se calculó
-        dg.tipoEquipoSiglas = g.tipo
-        dg.useTransaction(trx)
-        await dg.save()
+      // --- 4. GUARDADO DE GASTOS ---
+      if (data.incGastosBl && data.gastosBl) {
+        for (const g of data.gastosBl) {
+          const dg = new PreliquidacionDetalleGasto()
+          dg.preliquidacionId = pre.id
+          dg.tipoGasto = 'POR_BL'
+          dg.concepto = g.concepto
+          // g.monto viene en dólares del arreglo original
+          dg.montoOriginal = g.monto
+          dg.montoUnitario = g.monto
+          dg.cantidad = 1
+          dg.montoIva = g.monto * pre.tasaIvaUsada
+          dg.montoConvertido = g.monto * (1 + pre.tasaIvaUsada)
+          dg.useTransaction(trx)
+          await dg.save()
+        }
       }
+
+      if (data.incGastosEq && data.gastosEq) {
+        for (const g of data.gastosEq) {
+          const dg = new PreliquidacionDetalleGasto()
+          const unitario = Number(g.montoTotal || 0) / Number(g.cantidad || 1)
+          dg.preliquidacionId = pre.id
+          dg.tipoGasto = 'POR_EQUIPO'
+          dg.concepto = g.concepto
+          // unitario viene en dólares del arreglo original
+          dg.montoOriginal = unitario
+          dg.montoUnitario = unitario
+          dg.cantidad = g.cantidad
+          dg.montoIva = unitario * pre.tasaIvaUsada
+          dg.montoConvertido = g.montoTotal 
+          dg.tipoEquipoSiglas = g.tipo
+          dg.useTransaction(trx)
+          await dg.save()
+        }
+      }
+
+      await trx.commit()
+      return response.json({ success: true, id: pre.id, numeroControl: pre.numeroControl, status: pre.status })
+
+    } catch (error: any) {
+      await trx.rollback()
+      return response.status(500).json({ success: false, message: error.message })
     }
-
-    await trx.commit()
-    return response.json({ success: true, id: pre.id, numeroControl: pre.numeroControl, status: pre.status })
-
-  } catch (error: any) {
-    await trx.rollback()
-    return response.status(500).json({ success: false, message: error.message })
   }
-}
 
   public async busqueda({ inertia, request }: HttpContext) {
     const q = request.input('q')
