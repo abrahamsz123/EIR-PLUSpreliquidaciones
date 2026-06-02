@@ -7,6 +7,7 @@
 |
 */
 import router from '@adonisjs/core/services/router'
+import { middleware } from '#start/kernel'
 
 router.on('/').renderInertia('LoginPage')
 router.on('/dashboard').renderInertia('InicioPage')
@@ -87,3 +88,23 @@ router.group(() => {
   router.get('/pdf/:id', [PreliquidacionesController, 'generarPdf']).as('preliquidaciones.pdf')
 
 }).prefix('/dashboard/preliqui')
+
+const UsuariosController = () => import('#controllers/usuarios_controller')
+
+router.group(() => {
+  router.get('/', [UsuariosController, 'index'])
+  router.post('/store', [UsuariosController, 'store'])
+  router.patch('/update/:id', [UsuariosController, 'update'])
+  router.delete('/delete/:id', [UsuariosController, 'destroy'])
+}).prefix('/dashboard/usuarios').use(middleware.admin())
+
+
+const ContratosController = () => import('#controllers/contratos_controller')
+
+router.group(() => {
+  router.get('/', [ContratosController, 'index'])
+  router.post('/store', [ContratosController, 'store'])
+  router.patch('/update/:id', [ContratosController, 'update'])
+  router.post('/duplicar/:id', [ContratosController, 'duplicate'])
+  router.delete('/delete/:id', [ContratosController, 'destroy'])
+}).prefix('/dashboard/contratos').use(middleware.admin())

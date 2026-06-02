@@ -12,6 +12,7 @@ export default class InertiaMiddleware {
         user: auth.user ? {
           nombre: auth.user.nombre,
           correo: auth.user.correo,
+          rol: auth.user.rol,
         } : null
       },
       errors: (ctx: HttpContext) => ctx.session?.flashMessages.get('errors'),

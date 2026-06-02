@@ -56,21 +56,30 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
     )
   }
 
-  // --- MENU ITEMS CON RUTAS DINÁMICAS ---
-  const menuItems: MenuItem[] = [
+  // --- LÓGICA DE CONTROL DE ROLES ---
+  const isAdmin = user?.rol === 'ADMIN'
+
+  // MENU 1: EXCLUSIVO PARA EL ADMINISTRADOR
+  const adminMenuItems: MenuItem[] = [
+    { name: 'Usuarios', href: '/dashboard/usuarios', icon: <Users size={20} /> }, // <-- CAMBIO AQUÍ
+    { name: 'Contratos', href: '/dashboard/contratos', icon: <FileText size={20} /> },
+  ]
+
+  // MENU 2: PARA USUARIOS REGULARES (Tu menú original intacto)
+  const userMenuItems: MenuItem[] = [
     { name: 'Home', href: '/dashboard', icon: <Home size={20} /> },
     { name: 'Explorer', href: '#', icon: <Search size={20} /> },
     { name: 'Entidad', href: '#', icon: <Users size={20} /> },
     { 
       name: 'BL', 
       icon: <FileText size={20} />,
-      activePaths: ['/dashboard/bl-master', '/dashboard/bl-house'], // Mantiene el menú BL prendido
+      activePaths: ['/dashboard/bl-master', '/dashboard/bl-house'], 
       subItems: [
         { 
           name: 'Viaje', 
           href: '/dashboard/viaje', 
           icon: <Search size={16} />,
-          activePaths: ['/dashboard/bl-master', '/dashboard/bl-house'] // Mantiene la opción Viaje prendida
+          activePaths: ['/dashboard/bl-master', '/dashboard/bl-house'] 
         },
         { name: 'BL', href: '#', icon: <Search size={16} /> },
         { name: 'Buque', href: '#', icon: <Search size={16} /> },
@@ -82,8 +91,10 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
       subItems: [
         { 
           name: 'Buscar', 
-          href: '/dashboard/equipos', // CAMBIO: Antes decía '#'
-          icon: <Search size={16} /> }]
+          href: '/dashboard/equipos', 
+          icon: <Search size={16} /> 
+        }
+      ]
     },
     { 
       name: 'Facturacion', 
@@ -94,7 +105,6 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
           icon: <DollarSign size={16} />,
           childItems: [
             { name: 'Busqueda', href: '/dashboard/preliqui/busqueda', icon: <FileSearch size={14} /> },
-            // VERIFICA ESTA LÍNEA:
             { name: 'Preliquidar', href: '/dashboard/preliqui/crear', icon: <FilePlus2 size={14} /> },
           ]
         },
@@ -103,6 +113,9 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
     { name: 'Cobranza', href: '#', icon: <DollarSign size={20} /> },
     { name: 'Liberaciones', href: '#', icon: <Unlock size={20} /> },
   ]
+
+  // --- SELECCIÓN DINÁMICA DEL MENÚ ---
+  const menuItems = isAdmin ? adminMenuItems : userMenuItems;
 
   return (
     <div className="h-screen flex flex-col font-sans overflow-hidden bg-[#dce7e9]">

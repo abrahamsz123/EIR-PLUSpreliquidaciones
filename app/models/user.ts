@@ -24,6 +24,9 @@ export default class User extends Authenticatable {
   @column()
   declare correo: string
 
+  @column()
+  declare rol: string
+
   @column({ serializeAs: null })
   declare contrasena: string
 
