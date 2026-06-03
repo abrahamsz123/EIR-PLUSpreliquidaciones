@@ -27,20 +27,25 @@ export default function VerPreliquidacion({
   }
 
   const convert = (montoUsd: number) => {
-  let valorFinal = Number(montoUsd)
-  let simbolo = '$'
-  
-  if (moneda === 'Bolivar') {
-    valorFinal = montoUsd * (tasaHistorica || 1)
-    simbolo = 'Bs'
-  } else if (moneda === 'Euro') {
-    // TRIANGULACIÓN: (Monto $ * Tasa USD) / Tasa EUR
-    const enBs = montoUsd * (tasaHistorica || 1)
-    valorFinal = enBs / (bcvRates?.eur || 1) // bcvRates.eur ya no es 0
-    simbolo = '€'
-  }
-  
-  return { texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2 })}` }
+    let valorFinal = Number(montoUsd)
+    let simbolo = '$'
+    
+    if (moneda === 'Bolivar') {
+      valorFinal = Math.round((montoUsd * (tasaHistorica || 1)) * 100) / 100
+      simbolo = 'Bs'
+    } else if (moneda === 'Euro') {
+      // TRIANGULACIÓN: (Monto $ * Tasa USD) / Tasa EUR
+      const enBs = Math.round((montoUsd * (tasaHistorica || 1)) * 100) / 100
+      valorFinal = Math.round((enBs / (bcvRates?.eur || 1)) * 100) / 100
+      simbolo = '€'
+    } else {
+      valorFinal = Math.round(montoUsd * 100) / 100
+    }
+    
+    return { 
+      texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      puro: valorFinal 
+    }
   }
 
   const formatFechaBDD = (fechaStr: string) => {

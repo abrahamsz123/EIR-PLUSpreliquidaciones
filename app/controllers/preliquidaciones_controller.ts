@@ -475,16 +475,19 @@ export default class PreliquidacionesController {
   const simbolo = moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')
 
   const fM = (m: number) => {
-  let valor = Number(m)
-  if (moneda === 'Bolivar') {
-    valor = m * tasaDolar
-  } else if (moneda === 'Euro') {
-    // Triangulación oficial: (Monto $ * Tasa USD) / Tasa EUR
-    valor = (m * tasaDolar) / (tasaEuro || 1)
-  }
-  
-  const limpio = isNaN(Number(valor)) ? 0 : Number(valor)
-  return limpio.toLocaleString('en-US', { minimumFractionDigits: 2 })
+    let valor = Number(m)
+    if (moneda === 'Bolivar') {
+      valor = Math.round((m * tasaDolar) * 100) / 100
+    } else if (moneda === 'Euro') {
+      // Triangulación oficial: (Monto $ * Tasa USD) / Tasa EUR
+      const enBs = Math.round((m * tasaDolar) * 100) / 100
+      valor = Math.round((enBs / (tasaEuro || 1)) * 100) / 100
+    } else {
+      valor = Math.round(m * 100) / 100
+    }
+    
+    const limpio = isNaN(Number(valor)) ? 0 : Number(valor)
+    return limpio.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   }
 
   // SOLUCIÓN HORA EXACTA: Usamos createdAt en lugar de fechaSolicitud
