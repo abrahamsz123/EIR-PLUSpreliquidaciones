@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import { 
-  FileText, Clock, ShieldCheck, ClipboardList, 
+import {
+  FileText, Clock, ShieldCheck, ClipboardList,
   Truck, Printer, ArrowLeft, DollarSign, Tag, Lock, Edit2, Check, X, TrendingUp
 } from 'lucide-react'
 
-export default function VerPreliquidacion({ 
-  house, demoras, seguros, gastosBl, gastosEq, calculos, 
-  fechaHasta, fechaSolicitud, bcvRates, numeroControl, status, monedaGuardada, id 
+export default function VerPreliquidacion({
+  house, demoras, seguros, gastosBl, gastosEq, calculos,
+  fechaHasta, fechaSolicitud, bcvRates, numeroControl, status, monedaGuardada, id, ajustesDemora
 }: any) {
-  
+ 
   const [moneda] = useState(monedaGuardada || 'Dolar')
   const tasaHistorica = bcvRates?.usd || 0
 
@@ -18,8 +18,8 @@ export default function VerPreliquidacion({
   const [nuevoStatus, setNuevoStatus] = useState(status)
 
   const handleGuardarStatus = () => {
-    router.patch(`/dashboard/preliqui/actualizar-status/${id}`, { 
-      status: nuevoStatus 
+    router.patch(`/dashboard/preliqui/actualizar-status/${id}`, {
+      status: nuevoStatus
     }, {
       onSuccess: () => setEditando(false),
       preserveScroll: true
@@ -29,7 +29,7 @@ export default function VerPreliquidacion({
   const convert = (montoUsd: number) => {
     let valorFinal = Number(montoUsd)
     let simbolo = '$'
-    
+   
     if (moneda === 'Bolivar') {
       valorFinal = Math.round((montoUsd * (tasaHistorica || 1)) * 100) / 100
       simbolo = 'Bs'
@@ -41,10 +41,10 @@ export default function VerPreliquidacion({
     } else {
       valorFinal = Math.round(montoUsd * 100) / 100
     }
-    
-    return { 
+   
+    return {
       texto: `${simbolo} ${valorFinal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      puro: valorFinal 
+      puro: valorFinal
     }
   }
 
@@ -73,14 +73,14 @@ export default function VerPreliquidacion({
   }, {})
 
   // --- VALIDACIONES DE VISIBILIDAD ---
-  const tieneDemora = demoras && demoras.some((d: any) => Number(d.monto) > 0 || Number(d.diasDemora) > 0)
+  const tieneDemora = (demoras && demoras.some((d: any) => Number(d.monto) > 0 || Number(d.diasDemora) > 0)) || (ajustesDemora && ajustesDemora.length > 0)
   const tieneSeguro = seguros && seguros.some((s: any) => Number(s.monto) > 0)
   const tieneGastosBl = gastosBl && gastosBl.length > 0
   const tieneGastosEq = gastosEq && gastosEq.length > 0
 
   return (
     <div className="max-w-7xl mx-auto space-y-10 animate-in fade-in zoom-in-95 duration-500 pb-20 text-slate-900 font-black">
-      
+     
       {/* SELECTORES BLOQUEADOS */}
       <div className="flex justify-end gap-4 no-print">
         <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-40 opacity-80">
@@ -91,19 +91,19 @@ export default function VerPreliquidacion({
         {/* CASILLA DE TASAS DINÁMICA CON N/A */}
         <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden w-auto min-w-[18rem] opacity-80">
           <div className="bg-[#1d63b8] px-4 py-1 text-white text-[10px] font-black uppercase flex items-center gap-2">
-            <TrendingUp size={12}/> Tasas Aplicadas 
+            <TrendingUp size={12}/> Tasas Aplicadas
           </div>
           <div className="px-6 py-2 text-[11px] font-black text-slate-900 text-center flex items-center justify-around gap-4">
             <div>
-              USD: {bcvRates?.usd 
-                ? `${Number(bcvRates.usd).toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs` 
+              USD: {bcvRates?.usd
+                ? `${Number(bcvRates.usd).toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs`
                 : 'N/A'
               }
             </div>
             <div className="text-slate-300 font-light">|</div>
             <div>
-              EUR: {bcvRates?.eur 
-                ? `${Number(bcvRates.eur).toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs` 
+              EUR: {bcvRates?.eur
+                ? `${Number(bcvRates.eur).toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs`
                 : 'N/A'
               }
             </div>
@@ -185,9 +185,24 @@ export default function VerPreliquidacion({
                               <td className="px-6 py-5 text-right whitespace-nowrap">{convert(d.monto).texto}</td>
                           </tr>
                       ))}
+                      
+                      {/* --- NUEVAS FILAS DE LOS AJUSTES APLICADOS --- */}
+                      {ajustesDemora?.map((ajuste: any, i: number) => (
+                          <tr key={`ajuste-${i}`} className="bg-red-50/30 text-rose-600 border-t-2 border-red-100">
+                              <td colSpan={7} className="px-6 py-4 text-right uppercase text-[10px] tracking-widest font-black">
+                                  AJUSTE: {ajuste.concepto}
+                              </td>
+                              <td className="px-6 py-4 text-right font-black whitespace-nowrap">
+                                  {Number(ajuste.monto) > 0 ? `+ ${convert(ajuste.monto).texto}` : convert(ajuste.monto).texto}
+                              </td>
+                          </tr>
+                      ))}
+
                       <tr className="bg-slate-50/50">
                           <td colSpan={7} className="px-6 py-4 text-right uppercase text-[10px] tracking-widest text-slate-400">Total Sección</td>
-                          <td className="px-6 py-4 text-right font-black text-slate-900 text-[15px] border-t-2 border-slate-900 whitespace-nowrap">{convert(demoras.reduce((a:any, b:any) => a + Number(b.monto || 0), 0)).texto}</td>
+                          <td className="px-6 py-4 text-right font-black text-slate-900 text-[15px] border-t-2 border-slate-900 whitespace-nowrap">
+                            {`${moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} ${Math.max(0, (demoras?.reduce((a:any, b:any) => a + convert(Number(b.monto || 0)).puro, 0) || 0) + (ajustesDemora?.reduce((a:any, b:any) => a + convert(Number(b.monto || 0)).puro, 0) || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                          </td>
                       </tr>
                   </tbody>
               </table>
@@ -204,7 +219,7 @@ export default function VerPreliquidacion({
                   <thead className="bg-slate-900 text-white uppercase font-black"><tr><th className="px-6 py-4">Equipo</th><th className="px-6 py-4">Tipo</th><th className="px-6 py-4 text-right">Prima</th></tr></thead>
                   <tbody>
                       {seguros.map((s: any, i: number) => (<tr key={i} className="border-b border-slate-100"><td className="px-6 py-4">{s.equipo}</td><td className="px-6 py-4 uppercase">{s.tipo}</td><td className="px-6 py-4 text-right">{convert(s.monto).texto}</td></tr>))}
-                      <tr className="bg-slate-50/50"><td colSpan={2} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{convert(seguros.reduce((a:any, b:any) => a + Number(b.monto || 0), 0)).texto}</td></tr>
+                      <tr className="bg-slate-50/50"><td colSpan={2} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{`${moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} ${seguros.reduce((a:any, b:any) => a + convert(Number(b.monto || 0)).puro, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td></tr>
                   </tbody>
               </table>
           </div>
@@ -220,8 +235,7 @@ export default function VerPreliquidacion({
                   <thead className="bg-slate-900 text-white uppercase font-black"><tr><th className="px-6 py-4">Concepto</th><th className="px-6 py-4 text-center">Unitario</th><th className="px-6 py-4 text-center">IVA {labelIva}</th><th className="px-6 py-4 text-right">Monto Final</th></tr></thead>
                   <tbody>
                       {gastosBl.map((g: any, idx: number) => { const u = Number(g.monto); return (<tr key={idx} className="border-b border-slate-100"><td className="px-6 py-5 uppercase">{g.concepto}</td><td className="px-6 py-5 text-center">{convert(u).texto}</td><td className="px-6 py-5 text-center">{convert(u * Number(calculos.tasaIva)).texto}</td><td className="px-6 py-5 text-right">{convert(u * (1 + Number(calculos.tasaIva))).texto}</td></tr>)})} 
-                      <tr className="bg-slate-50/50"><td colSpan={3} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{convert(gastosBl.reduce((acc: number, g: any) => acc + (Number(g.monto) * (1 + Number(calculos.tasaIva))), 0)).texto}</td></tr>
-                  </tbody>
+                      <tr className="bg-slate-50/50"><td colSpan={3} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{`${moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} ${gastosBl.reduce((acc: number, g: any) => acc + convert(Number(g.monto) * (1 + Number(calculos.tasaIva))).puro, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td></tr>                  </tbody>
               </table>
           </div>
         </div>
@@ -236,7 +250,7 @@ export default function VerPreliquidacion({
                   <thead className="bg-slate-900 text-white uppercase font-black"><tr><th className="px-6 py-4 border-r border-slate-700">Tipo</th><th className="px-6 py-4">Concepto</th><th className="px-6 py-4 text-center">Unitario</th><th className="px-6 py-4 text-center">IVA {labelIva}</th><th className="px-4 py-4 text-center">Cant.</th><th className="px-6 py-4 text-right">Total</th></tr></thead>
                   <tbody>
                       {Object.keys(gastosAgrupados).map((tipo) => { const items = gastosAgrupados[tipo]; return items.map((g: any, idx: number) => { const u = Number(g.montoTotal || 0) / Number(g.cantidad || 1); return (<tr key={idx} className="border-b border-slate-100">{idx === 0 && (<td rowSpan={items.length} className="px-6 py-5 border-r bg-slate-50/30 text-center font-black uppercase">{tipo}</td>)}<td className="px-6 py-5 uppercase">{g.concepto}</td><td className="px-6 py-5 text-center">{convert(u).texto}</td><td className="px-6 py-5 text-center">{convert(u * Number(calculos.tasaIva)).texto}</td><td className="px-4 py-5 text-center">{g.cantidad}</td><td className="px-6 py-5 text-right">{convert((u * (1+Number(calculos.tasaIva))) * Number(g.cantidad)).texto}</td></tr>)})})}
-                      <tr className="bg-slate-50/50"><td colSpan={5} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{convert(gastosEq.reduce((acc: number, g: any) => acc + (Number(g.montoTotal) * (1 + Number(calculos.tasaIva))), 0)).texto}</td></tr>
+                      <tr className="bg-slate-50/50"><td colSpan={5} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{`${moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} ${gastosEq.reduce((acc: number, g: any) => acc + convert(Number(g.montoTotal) * (1 + Number(calculos.tasaIva))).puro, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td></tr>
                   </tbody>
               </table>
           </div>

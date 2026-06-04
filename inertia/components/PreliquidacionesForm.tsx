@@ -9,13 +9,15 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
   const [gastosBlSeleccionados, setGastosBlSeleccionados] = useState<number[]>([])
   const [gastosEqSeleccionados, setGastosEqSeleccionados] = useState<string[]>([]) 
 
-  // --- ESTADOS PARA CARGOS EXTRA ---
+  // --- ESTADOS PARA CARGOS Y AJUSTES EXTRA ---
   const [extrasBl, setExtrasBl] = useState<{ concepto: string, monto: number }[]>([])
   const [extrasEq, setExtrasEq] = useState<{ concepto: string, monto: number, tipo: string }[]>([])
+  const [ajustesDemora, setAjustesDemora] = useState<{ concepto: string, monto: number }[]>([])
 
   // --- ESTADOS PARA LOS MODALES ---
   const [modalBl, setModalBl] = useState(false)
   const [modalEq, setModalEq] = useState({ show: false, tipo: '' })
+  const [modalDemora, setModalDemora] = useState(false)
   
   // Estados temporales para las filas del modal
   const [filasTmp, setFilasTmp] = useState<{ concepto: string, monto: string }[]>([{ concepto: '', monto: '' }])
@@ -51,6 +53,13 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
     setFilasTmp([{ concepto: '', monto: '' }])
   }
 
+  const guardarAjustesDemora = () => {
+    const validas = filasTmp.filter(f => f.concepto.trim() !== '' && f.monto !== '')
+    setAjustesDemora([...ajustesDemora, ...validas.map(f => ({ concepto: f.concepto, monto: parseFloat(f.monto) }))])
+    setModalDemora(false)
+    setFilasTmp([{ concepto: '', monto: '' }])
+  }
+
   // --- LÓGICA DE SIEMPRE ---
   const toggleGastoBl = (id: number) => {
     setGastosBlSeleccionados(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])
@@ -63,6 +72,7 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
 
   const removeExtraBl = (index: number) => setExtrasBl(extrasBl.filter((_, i) => i !== index))
   const removeExtraEq = (index: number) => setExtrasEq(extrasEq.filter((_, i) => i !== index))
+  const removeAjusteDemora = (index: number) => setAjustesDemora(ajustesDemora.filter((_, i) => i !== index))
 
   const formatDate = (dateStr: string) => {
     if (!dateStr) return '---'
@@ -96,7 +106,7 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
       desde: fDesde.toLocaleDateString('es-VE'), hasta: formatDate(fechaHasta),
       diasPasados: diasEstadiaTotal, diasDemora, monto: montoTotal, 
       tarifa: eq.reglas.map((r: any) => `${r.intervalo}: $${Number(r.montoDemoraDiaria).toFixed(0)}`).join(' / '),
-      diasLibres: diasLibres // <-- CORREGIDO: Ahora se incluye en el retorno
+      diasLibres: diasLibres
     }
   }
 
@@ -127,7 +137,8 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
     router.post('/dashboard/preliqui/procesar', {
         houseId: house.id, equiposIds: equipos.map((e: any) => e.id),
         gastosBlFinales: gBlFinales, gastosEqProcesados: gEqProcesados,
-        demorasProcesadas, segurosProcesados, fechaHasta
+        demorasProcesadas, segurosProcesados, fechaHasta,
+        ajustesDemora // ENVIAMOS EL AJUSTE AL CONTROLADOR
     })
   }
 
@@ -161,13 +172,19 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
 
       {/* 02. DEMORA */}
       <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border-2 border-slate-100 overflow-hidden">
-        <div className="flex items-center gap-3 border-b-2 border-slate-50 pb-4 mb-6">
-            <div className="bg-red-600 p-2 rounded-xl text-white"><Clock size={18}/></div>
-            <h2 className="text-sm font-black uppercase text-slate-800 tracking-tighter">Cálculo de Demora</h2>
+        <div className="flex items-center justify-between border-b-2 border-slate-50 pb-4 mb-6">
+            <div className="flex items-center gap-3">
+                <div className="bg-red-600 p-2 rounded-xl text-white"><Clock size={18}/></div>
+                <h2 className="text-sm font-black uppercase text-slate-800 tracking-tighter">Cálculo de Demora</h2>
+            </div>
+            <button onClick={() => setModalDemora(true)} className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase hover:bg-black transition-all shadow-lg active:scale-95">
+                <Plus size={14}/> Ajuste / Descuento
+            </button>
         </div>
         <table className="w-full text-left font-mono text-[11px]">
           <thead className="bg-slate-900 text-white uppercase font-black">
-            <tr><th className="px-6 py-4">Equipo</th><th className="px-4 py-4 text-center">Libres</th><th className="px-4 py-4 text-center">Desde</th><th className="px-4 py-4 text-center">Hasta</th><th className="px-4 py-4 text-center">Días</th><th className="px-4 py-4 text-center">Demora</th><th className="px-4 py-4 text-center">Tarifa ($)</th><th className="px-6 py-4 text-right">Monto</th></tr>          </thead>
+            <tr><th className="px-6 py-4">Equipo</th><th className="px-4 py-4 text-center">Libres</th><th className="px-4 py-4 text-center">Desde</th><th className="px-4 py-4 text-center">Hasta</th><th className="px-4 py-4 text-center">Días</th><th className="px-4 py-4 text-center">Demora</th><th className="px-4 py-4 text-center">Tarifa ($)</th><th className="px-6 py-4 text-right">Monto</th></tr>
+          </thead>
           <tbody className="divide-y divide-slate-100">
             {equipos.map((eq: any) => {
               const res = calcularDemoraAutomatica(eq)
@@ -188,6 +205,15 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
                 </tr>
               )
             })}
+            {ajustesDemora.map((ajuste, i) => (
+              <tr key={`ajuste-${i}`} className="bg-red-50/30 text-rose-600 border-t-2 border-red-100">
+                  <td colSpan={7} className="px-6 py-4 text-right flex items-center justify-end gap-3 font-black uppercase text-[10px]">
+                      <button onClick={() => removeAjusteDemora(i)} className="hover:bg-rose-100 p-1 rounded-full text-rose-500 transition-all"><Trash2 size={14}/></button>
+                      {ajuste.concepto}
+                  </td>
+                  <td className="px-6 py-4 text-right font-black">$ {ajuste.monto > 0 ? `+${ajuste.monto.toFixed(2)}` : ajuste.monto.toFixed(2)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -263,7 +289,6 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
                       </div>
                     )
                   })}
-                  {/* EXTRAS EQ */}
                   {extrasEq.filter(ex => ex.tipo === tipo).map((ex, i) => (
                     <div key={`exeq-${i}`} className="flex items-center justify-between p-5 rounded-3xl border-2 border-emerald-200 bg-emerald-50/30 animate-in slide-in-from-right-4 duration-300">
                         <div className="flex items-center gap-4">
@@ -286,21 +311,21 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
           </button>
       </div>
 
-      {/* --- MODAL PARA CARGOS EXTRA --- */}
-      {(modalBl || modalEq.show) && (
+      {/* --- MODAL PARA CARGOS EXTRA Y DEMORA --- */}
+      {(modalBl || modalEq.show || modalDemora) && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-300">
             <div className="bg-white w-full max-w-2xl rounded-[3rem] shadow-2xl overflow-hidden border border-slate-100 animate-in zoom-in-95 duration-300">
-                <div className="bg-[#1d63b8] p-8 text-white flex justify-between items-center">
+                <div className={`${modalDemora ? 'bg-red-600' : 'bg-[#1d63b8]'} p-8 text-white flex justify-between items-center`}>
                     <div className="flex items-center gap-3">
                         <div className="bg-white/20 p-2 rounded-xl"><Plus size={20}/></div>
                         <div>
-                            <h3 className="text-sm font-black uppercase tracking-widest">Añadir Cargos Extraordinarios</h3>
-                            <p className="text-[10px] font-bold text-blue-100 uppercase mt-1">
-                                {modalBl ? "Gastos aplicables a todo el BL" : `Gastos aplicables a equipos ${modalEq.tipo}`}
+                            <h3 className="text-sm font-black uppercase tracking-widest">{modalDemora ? 'Ajuste en Demora' : 'Añadir Cargos Extraordinarios'}</h3>
+                            <p className="text-[10px] font-bold text-white/70 uppercase mt-1">
+                                {modalBl ? "Gastos aplicables a todo el BL" : modalEq.show ? `Gastos aplicables a equipos ${modalEq.tipo}` : "Use el signo (-) para descuentos y (+) para recargos"}
                             </p>
                         </div>
                     </div>
-                    <button onClick={() => { setModalBl(false); setModalEq({ show: false, tipo: '' }); setFilasTmp([{ concepto: '', monto: '' }]); }} className="p-2 hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
+                    <button onClick={() => { setModalBl(false); setModalEq({ show: false, tipo: '' }); setModalDemora(false); setFilasTmp([{ concepto: '', monto: '' }]); }} className="p-2 hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
                 </div>
                 
                 <div className="p-8 max-h-[50vh] overflow-y-auto custom-scrollbar space-y-4">
@@ -310,14 +335,14 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
                                 <FileText size={16} className="text-slate-300 mr-3"/>
                                 <input 
                                     type="text" 
-                                    placeholder="Concepto del gasto..." 
+                                    placeholder={modalDemora ? "Razón del ajuste..." : "Concepto del gasto..."}
                                     className="w-full bg-transparent py-3 text-xs font-black uppercase text-slate-700 outline-none"
                                     value={fila.concepto}
                                     onChange={(e) => actualizarFilaTmp(idx, 'concepto', e.target.value)}
                                 />
                             </div>
                             <div className="w-40 bg-slate-50 p-1 rounded-2xl border border-slate-100 flex items-center px-4">
-                                <DollarSign size={16} className="text-emerald-500 mr-2"/>
+                                <DollarSign size={16} className={modalDemora ? "text-red-500 mr-2" : "text-emerald-500 mr-2"}/>
                                 <input 
                                     type="number" 
                                     placeholder="Monto" 
@@ -335,7 +360,7 @@ export default function PreliquidacionesForm({ house, equipos, tiposSeleccionado
                     <button onClick={agregarFilaTmp} className="flex items-center gap-2 px-6 py-3 border-2 border-slate-200 text-slate-500 rounded-2xl text-[10px] font-black uppercase hover:bg-white hover:text-[#1d63b8] hover:border-[#1d63b8] transition-all">
                         <Plus size={14}/> Añadir otra fila
                     </button>
-                    <button onClick={modalBl ? guardarExtrasBl : guardarExtrasEq} className="flex items-center gap-3 px-10 py-4 bg-[#1d63b8] text-white rounded-2xl text-[11px] font-black uppercase shadow-xl hover:bg-blue-700 transition-all active:scale-95">
+                    <button onClick={modalBl ? guardarExtrasBl : modalEq.show ? guardarExtrasEq : guardarAjustesDemora} className={`flex items-center gap-3 px-10 py-4 ${modalDemora ? 'bg-red-600 hover:bg-red-700' : 'bg-[#1d63b8] hover:bg-blue-700'} text-white rounded-2xl text-[11px] font-black uppercase shadow-xl transition-all active:scale-95`}>
                         <Save size={16}/> Confirmar y Aplicar
                     </button>
                 </div>

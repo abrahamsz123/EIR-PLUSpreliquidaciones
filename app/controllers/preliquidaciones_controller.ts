@@ -169,9 +169,15 @@ export default class PreliquidacionesController {
 
     const bcvRates = await this.getBcvRates()
 
-    const montoDemoraTotal = demorasProcesadas.reduce((acc: number, d: any) => acc + Number(d.monto || 0), 0)
+    // --- NUEVO CÁLCULO DE DEMORA CON AJUSTES ---
+    const ajustesDemora = data.ajustesDemora || []
+    const montoDemoraBase = demorasProcesadas.reduce((acc: number, d: any) => acc + Number(d.monto || 0), 0)
+    const sumaAjustes = ajustesDemora.reduce((acc: number, a: any) => acc + Number(a.monto || 0), 0)
+    // Se suma la base con el ajuste (los descuentos vienen en negativo y se restarán solos)
+    const montoDemoraTotal = Math.max(0, montoDemoraBase + sumaAjustes)
+
     const montoSeguroTotal = segurosProcesados.reduce((acc: number, s: any) => acc + Number(s.monto || 0), 0)
-    
+
     const baseImponible = 
       gastosBlFinales.reduce((acc: number, g: any) => acc + Number(g.monto || 0), 0) +
       gastosEqProcesados.reduce((acc: number, g: any) => acc + Number(g.montoTotal || 0), 0)
@@ -183,6 +189,7 @@ export default class PreliquidacionesController {
     return inertia.render('PreliquidacionPage', {
       house: house.toJSON(),
       demoras: demorasProcesadas,
+      ajustesDemora, // <-- ESTA LÍNEA ES NUEVA
       seguros: segurosProcesados,
       gastosBl: gastosBlFinales, // Los pasamos directo
       gastosEq: gastosEqProcesados,
@@ -342,6 +349,22 @@ export default class PreliquidacionesController {
         }
       }
 
+      if (data.ajustesDemoraFull && data.ajustesDemoraFull.length > 0) {
+        for (const a of data.ajustesDemoraFull) {
+          const dg = new PreliquidacionDetalleGasto()
+          dg.preliquidacionId = pre.id
+          dg.tipoGasto = 'AJUSTE_DEMORA'
+          dg.concepto = a.concepto
+          dg.montoOriginal = a.monto
+          dg.montoUnitario = a.monto
+          dg.cantidad = 1
+          dg.montoIva = 0 // La demora es exenta, el ajuste también
+          dg.montoConvertido = a.monto
+          dg.useTransaction(trx)
+          await dg.save()
+        }
+      }
+
       await trx.commit()
       return response.json({ success: true, id: pre.id, numeroControl: pre.numeroControl, status: pre.status })
 
@@ -425,6 +448,9 @@ export default class PreliquidacionesController {
         cantidad: d.cantidad,
         montoTotal: d.montoConvertido
       })),
+    ajustesDemora: pre.detalles
+      .filter(d => d.tipoGasto === 'AJUSTE_DEMORA')
+      .map(d => ({ concepto: d.concepto, monto: Number(d.montoUnitario || 0) })),
     fechaHasta: pre.fechaDevolucion.toISODate(),
     fechaSolicitud: pre.fechaSolicitud.toISODate(),
     bcvRates: { usd: pre.tasaDolar, eur: pre.tasaEuro },
@@ -510,6 +536,7 @@ export default class PreliquidacionesController {
     seguros: pre.equipos.filter(e => Number(e.montoSeguro) > 0),
     gastosBl: pre.detalles.filter(d => d.tipoGasto === 'POR_BL'),
     gastosEq: pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO'),
+    ajustesDemora: pre.detalles.filter(d => d.tipoGasto === 'AJUSTE_DEMORA'), // <-- ESTA LÍNEA ES NUEVA
     fM,
     gastosAgrupados: pre.detalles
       .filter(d => d.tipoGasto === 'POR_EQUIPO')

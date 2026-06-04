@@ -6,7 +6,7 @@ import {
   Edit3, Plus,
 } from 'lucide-react'
 
-export default function Preliquidacion({ house, demoras, seguros, gastosBl, gastosEq, calculos, fechaHasta, bcvRates }: any) {
+export default function Preliquidacion({ house, demoras, seguros, gastosBl, gastosEq, calculos, fechaHasta, bcvRates, ajustesDemora }: any) {
   
   // --- LÓGICA DE COMPROBACIÓN DE FECHA ---
   const [timestampSolicitud] = useState(new Date())
@@ -87,7 +87,16 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
       const convertido = convert(Number(d.monto || 0))
       return { ...d, localMonto: convertido.puro, textoMonto: convertido.texto }
     })
-    const totalDemora = incDemora ? demorasProcesadas.reduce((acc: number, d: any) => acc + d.localMonto, 0) : 0
+    const sumaDemoraBase = incDemora ? demorasProcesadas.reduce((acc: number, d: any) => acc + d.localMonto, 0) : 0
+
+    // 1.5 Procesar Ajustes en Demora
+    const ajustesProcesados = (ajustesDemora || []).map((a: any) => {
+      const convertido = convert(Number(a.monto || 0))
+      return { ...a, localMonto: convertido.puro, textoMonto: convertido.texto }
+    })
+    const sumaAjustes = incDemora ? ajustesProcesados.reduce((acc: number, a: any) => acc + a.localMonto, 0) : 0
+    
+    const totalDemora = Math.max(0, sumaDemoraBase + sumaAjustes)
 
     // 2. Procesar Seguros
     const segurosProcesados = seguros.map((s: any) => {
@@ -141,6 +150,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
 
     return {
       demoras: demorasProcesadas,
+      ajustesDemora: ajustesProcesados,
       seguros: segurosProcesados,
       gastosBl: gastosBlProcesados,
       gastosEq: gastosEqProcesados,
@@ -150,7 +160,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
       totalEqFinal,
       calculosResumen: { baseImponible, montoExento, subTotal, iva, total }
     }
-  }, [incDemora, incSeguro, incGastosBl, incGastosEq, moneda, refUsd, refEur, demoras, seguros, gastosBl, gastosEq, tasaIvaRef])
+  }, [incDemora, incSeguro, incGastosBl, incGastosEq, moneda, refUsd, refEur, demoras, ajustesDemora, seguros, gastosBl, gastosEq, tasaIvaRef])
 
   // Vinculamos la variable 'td' de los totales directamente al Resumen Limpio del useMemo
   const td = preliquiCalculada.calculosResumen
@@ -206,6 +216,7 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
         segurosFull: seguros,
         gastosBl: incGastosBl ? gastosBl : [],
         gastosEq: incGastosEq ? gastosEq : [],
+        ajustesDemoraFull: ajustesDemora || [], // PASAMOS LOS AJUSTES A GUARDAR
         calculos: { ...td, tasaIva: tasaIvaRef }
       })
 
@@ -354,6 +365,19 @@ export default function Preliquidacion({ house, demoras, seguros, gastosBl, gast
                               <td className="px-6 py-5 text-right">{d.textoMonto}</td>
                           </tr>
                       ))}
+                      
+                      {/* FILAS DE LOS AJUSTES APLICADOS */}
+                      {preliquiCalculada.ajustesDemora?.map((ajuste: any, i: number) => (
+                          <tr key={`ajuste-${i}`} className="bg-red-50/50 text-rose-600 border-t-2 border-red-100">
+                              <td colSpan={7} className="px-6 py-4 text-right uppercase text-[10px] tracking-widest font-black">
+                                  AJUSTE: {ajuste.concepto}
+                              </td>
+                              <td className="px-6 py-4 text-right font-black whitespace-nowrap">
+                                  {ajuste.localMonto > 0 ? `+ ${ajuste.textoMonto}` : ajuste.textoMonto}
+                              </td>
+                          </tr>
+                      ))}
+
                       <tr className="bg-slate-50/50"><td colSpan={7} className="px-6 py-4 text-right uppercase text-[10px]">Total</td><td className="px-6 py-4 text-right text-[15px] border-t-2 border-slate-900">{formatCurrency(preliquiCalculada.totalDemora)}</td></tr>
                   </tbody>
               </table>

@@ -47,7 +47,7 @@ export default function DetalleBLHouse({ blHouse, equiposDisponibles, equiposAsi
 
       {/* CUADRO 1: INFORMACIÓN GENERAL (TU DISEÑO ORIGINAL) */}
       <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-hidden text-gray-700 font-sans relative">
-        <div className="bg-[#5192ca] py-2.5 px-6 flex justify-between items-center text-white relative">
+        <div className="bg-[#1d63b8] py-2.5 px-6 flex justify-between items-center text-white relative">
           <div className="flex items-center gap-2">
             <FileText size={18} />
             <h1 className="font-bold text-sm uppercase tracking-wide">BL House - {blHouse.codigoBl}</h1>
