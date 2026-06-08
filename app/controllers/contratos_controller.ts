@@ -208,27 +208,25 @@ export default class ContratosController {
   }
 
   // --- NUEVA FUNCIÓN: ELIMINAR CONTRATO ---
-  public async destroy({ params, response }: HttpContext) {
-    const contrato = await Contrato.findOrFail(params.id)
-    const grupoBlId = contrato.grupoGastosId
-    
-    // Obtenemos los grupos de equipos antes de borrar las condiciones
-    const condiciones = await CondicionPorTipoEquipo.query().where('contrato_id', contrato.id)
-    const grupoEqIds = [...new Set(condiciones.map(c => c.grupoGastosId).filter(Boolean))]
-
-    // Borrado en cascada manual para no dejar basura
-    await CondicionPorTipoEquipo.query().where('contrato_id', contrato.id).delete()
-    await contrato.delete()
-
-    if (grupoBlId) {
-      await DetalleGasto.query().where('grupo_gastos_id', grupoBlId).delete()
-      await GrupoGasto.query().where('id', grupoBlId).delete()
+  async destroy({ params, response, session }: HttpContext) {
+    try {
+      const contrato = await Contrato.findOrFail(params.id)
+      await contrato.delete()
+      
+      return response.redirect().back()
+    } catch (error: any) { 
+      if (error.code === '23503') {
+        session.flash('errors', { 
+          delete: 'No se puede borrar este contrato ya que está asignado actualmente a uno o más BL House. Si desea eliminarlo, desvincule los BL Houses primero.' 
+        })
+        return response.redirect().back()
+      }
+      
+      // Para cualquier otro error no contemplado
+      session.flash('errors', { 
+        delete: 'Ocurrió un error inesperado al intentar eliminar el contrato.' 
+      })
+      return response.redirect().back()
     }
-    for (const id of grupoEqIds) {
-      await DetalleGasto.query().where('grupo_gastos_id', id!).delete()
-      await GrupoGasto.query().where('id', id!).delete()
-    }
-
-    return response.redirect().back()
   }
 }

@@ -524,6 +524,44 @@ export default class PreliquidacionesController {
 
   const labelIva = `${(Number(pre.tasaIvaUsada) * 100).toFixed(0)}%`
 
+  // --- MOTOR DE RECÁLCULO EXACTO PARA EL PDF (ESPEJO DE REACT) ---
+  const tasaIvaRef = Number(pre.tasaIvaUsada || 0)
+  const gastosBlCalc = pre.detalles.filter(d => d.tipoGasto === 'POR_BL')
+  const gastosEqCalc = pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO')
+
+  const convertPuro = (montoUsd: number) => {
+    let valorFinal = Number(montoUsd)
+    if (moneda === 'Bolivar') {
+      valorFinal = Math.round((montoUsd * tasaDolar) * 100) / 100
+    } else if (moneda === 'Euro') {
+      const enBs = Math.round((montoUsd * tasaDolar) * 100) / 100
+      valorFinal = Math.round((enBs / (tasaEuro || 1)) * 100) / 100
+    } else {
+      valorFinal = Math.round(montoUsd * 100) / 100
+    }
+    return isNaN(valorFinal) ? 0 : valorFinal
+  }
+
+  const totalBlIva = gastosBlCalc.reduce((acc: number, g: any) => {
+    const unitario = convertPuro(Number(g.montoUnitario || 0))
+    const iva = Math.round((unitario * tasaIvaRef) * 100) / 100
+    return acc + iva
+  }, 0)
+
+  const totalEqIva = gastosEqCalc.reduce((acc: number, g: any) => {
+    const cantidad = Number(g.cantidad || 1)
+    const unitarioUsd = Number(g.montoUnitario || 0)
+    const unitarioLocal = convertPuro(unitarioUsd)
+    const ivaLocal = Math.round((unitarioLocal * tasaIvaRef) * 100) / 100
+    const localIvaRow = Math.round((ivaLocal * cantidad) * 100) / 100
+    return acc + localIvaRow
+  }, 0)
+
+  const ivaRecalculado = Math.round((totalBlIva + totalEqIva) * 100) / 100
+  const subTotalLocal = convertPuro(Number(pre.subTotal || 0))
+  const totalRecalculado = Math.round((subTotalLocal + ivaRecalculado) * 100) / 100
+  // --- FIN DEL RECÁLCULO ---
+
   const data = {
     pre,
     logo: logoBase64,
@@ -531,16 +569,15 @@ export default class PreliquidacionesController {
     horaSolicitud,
     labelIva,
     viajeTexto: `${pre.house.master.viaje.buque.nombre} ${pre.house.master.viaje.codigo || pre.house.master.viaje.codigo || ''}`,
-    // SECCIONES ACTIVAS
     demoras: pre.equipos.filter(e => Number(e.montoDemora) > 0),
     seguros: pre.equipos.filter(e => Number(e.montoSeguro) > 0),
-    gastosBl: pre.detalles.filter(d => d.tipoGasto === 'POR_BL'),
-    gastosEq: pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO'),
-    ajustesDemora: pre.detalles.filter(d => d.tipoGasto === 'AJUSTE_DEMORA'), // <-- ESTA LÍNEA ES NUEVA
+    gastosBl: gastosBlCalc,
+    gastosEq: gastosEqCalc,
+    ajustesDemora: pre.detalles.filter(d => d.tipoGasto === 'AJUSTE_DEMORA'),
     fM,
-    gastosAgrupados: pre.detalles
-      .filter(d => d.tipoGasto === 'POR_EQUIPO')
-      .reduce((acc: any, g: any) => {
+    ivaPdfExacto: ivaRecalculado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    totalPdfExacto: totalRecalculado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    gastosAgrupados: gastosEqCalc.reduce((acc: any, g: any) => {
         if (!acc[g.tipoEquipoSiglas]) acc[g.tipoEquipoSiglas] = []
         acc[g.tipoEquipoSiglas].push(g); return acc
       }, {})

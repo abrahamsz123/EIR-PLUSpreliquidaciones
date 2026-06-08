@@ -154,12 +154,17 @@
         <thead><tr><th>Concepto</th><th align="center">Unitario ({{ simbolo }})</th><th align="center">IVA {{ labelIva }} ({{ simbolo }})</th><th align="right">Monto ({{ simbolo }})</th></tr></thead>
         <tbody>
             @each(g in gastosBl)
-            <tr><td>{{ g.concepto }}</td><td align="center">{{ fM(g.montoUnitario) }}</td><td align="center">{{ fM(g.montoIva) }}</td><td align="right">{{ fM(g.montoConvertido) }}</td></tr>
+            <tr>
+                <td>{{ g.concepto }}</td>
+                <td align="center">{{ fM(g.montoUnitario) }}</td>
+                <td align="center">{{ (Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(pre.tasaIvaUsada) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td>
+                <td align="right">{{ (Math.round((Number(fM(g.montoUnitario).replace(/,/g, '')) + Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(pre.tasaIvaUsada) * 100) / 100) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td>
+            </tr>
             @end
             <tr class="tr-total">
                 <td colspan="3" align="right">Total</td>
                 <td align="right">
-                    {{ gastosBl.reduce((acc, cur) => acc + Number(fM(cur.montoConvertido).replace(/,/g, '')), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                    {{ gastosBl.reduce((acc, g) => acc + Math.round((Number(fM(g.montoUnitario).replace(/,/g, '')) + Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(pre.tasaIvaUsada) * 100) / 100) * 100) / 100, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
                 </td>
             </tr>
         </tbody>
@@ -178,16 +183,11 @@
                     <td rowspan="{{ gastosAgrupados[siglas].length }}" align="center" style="vertical-align: middle; background: #fafafa;">{{ siglas }}</td>
                     @end
                     <td>{{ g.concepto }}</td>
-                    
                     <td align="center">{{ fM(g.montoUnitario) }}</td>
-                    
-                    <td align="center">{{ fM(g.montoIva) }}</td>
-                    
+                    <td align="center">{{ (Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(pre.tasaIvaUsada) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td>
                     <td align="center">{{ g.cantidad }}</td>
-                    
                     <td align="right">
-                      @let(totalFilaUsd = (Number(g.montoUnitario) + Number(g.montoIva)) * Number(g.cantidad))
-                      {{ fM(totalFilaUsd) }}
+                        {{ (Math.round((Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(g.cantidad) * 100) / 100 + Math.round((Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(pre.tasaIvaUsada) * 100) / 100) * Number(g.cantidad) * 100) / 100) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
                     </td>
                 </tr>
                 @end
@@ -195,8 +195,7 @@
             <tr class="tr-total">
                 <td colspan="5" align="right">Total</td>
                 <td align="right">
-                  @let(totalEqRedondeado = pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO').reduce((acc, cur) => acc + Number(fM((Number(cur.montoUnitario) + Number(cur.montoIva)) * Number(cur.cantidad)).replace(/,/g, '')), 0))
-                  {{ totalEqRedondeado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                  {{ pre.detalles.filter(d => d.tipoGasto === 'POR_EQUIPO').reduce((acc, g) => acc + Math.round((Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(g.cantidad) * 100) / 100 + Math.round((Math.round(Number(fM(g.montoUnitario).replace(/,/g, '')) * Number(pre.tasaIvaUsada) * 100) / 100) * Number(g.cantidad) * 100) / 100) * 100) / 100, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
                 </td>
             </tr>
         </tbody>
@@ -227,11 +226,11 @@
             </div>
             <div class="box-bordered" style="background: #eee;">
                 <div class="summary-row"><span class="s-label">Sub-Total</span><span class="s-value">{{ fM(pre.subTotal) }}</span></div>
-                <div class="summary-row"><span class="s-label">IVA {{ labelIva }}</span><span class="s-value">{{ fM(pre.ivaTotal) }}</span></div>
-                <div class="summary-row total-line"><span>Total Preliquidación</span><span class="s-value">{{ fM(pre.totalGeneral) }}</span></div>
+                <div class="summary-row"><span class="s-label">IVA {{ labelIva }}</span><span class="s-value">{{ simbolo }} {{ ivaPdfExacto }}</span></div>
+                <div class="summary-row total-line"><span>Total Preliquidación</span><span class="s-value">{{ simbolo }} {{ totalPdfExacto }}</span></div>
                 <div class="summary-row" style="font-size:13px; margin-top: 2px;">
                     <span class="s-label" style="font-weight: 900;">Total a Pagar</span>
-                    <span class="s-value" style="font-weight: 900;">{{ simbolo }} {{ fM(pre.totalGeneral) }}</span>
+                    <span class="s-value" style="font-weight: 900;">{{ simbolo }} {{ totalPdfExacto }}</span>
                 </div>
             </div>
         </div>

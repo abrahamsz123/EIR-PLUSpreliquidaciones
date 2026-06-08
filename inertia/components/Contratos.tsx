@@ -73,15 +73,22 @@ export default function Contratos({ contratos, navieras, consolidadores, tipoEqu
     setLocalError(null)
     setEditingContrato(c)
     
-    // MAPEO SEGURO: Convertimos todos los montos explícitamente a Number 
-    // para evitar que el string de PostgreSQL cause la "pantalla blanca" al renderizar .toFixed()
+    // 1. Buscamos el IVA guardado en la Base de Datos
+    let ivaRecuperado = '16'
+    if (c.grupoGasto?.detalles && c.grupoGasto.detalles.length > 0) {
+      ivaRecuperado = String(Math.round(Number(c.grupoGasto.detalles[0].iva) * 100))
+    } else if (c.condicionesEquipo?.[0]?.grupoGasto?.detalles && c.condicionesEquipo[0].grupoGasto.detalles.length > 0) {
+      ivaRecuperado = String(Math.round(Number(c.condicionesEquipo[0].grupoGasto.detalles[0].iva) * 100))
+    }
+
+    // MAPEO SEGURO
     setData({
       navieraId: String(c.navieraId || ''),
       consolidadorId: String(c.consolidadorId || ''),
       nombreContrato: c.nombreContrato,
       numeroContrato: c.numeroContrato,
       referencia: c.referencia || '',
-      ivaGlobal: '16', 
+      ivaGlobal: ivaRecuperado, // <-- El IVA se recupera correctamente aquí
       gastosBl: (c.grupoGasto?.detalles || []).map((d: any) => ({
         ...d,
         monto: Number(d.monto),
@@ -120,7 +127,14 @@ export default function Contratos({ contratos, navieras, consolidadores, tipoEqu
 
   const handleDelete = (c: any) => {
     if (window.confirm(`¿Estás seguro de eliminar el contrato "${c.nombreContrato} #${c.numeroContrato}"? Se borrarán todas sus tarifas y condiciones de la base de datos.`)) {
-      router.delete(`/dashboard/contratos/delete/${c.id}`)
+      router.delete(`/dashboard/contratos/delete/${c.id}`, {
+        preserveScroll: true,
+        onError: (errors: any) => {
+          if (errors.delete) {
+            alert(`⚠️ ACCIÓN DENEGADA:\n\n${errors.delete}`);
+          }
+        }
+      })
     }
   }
 
@@ -486,7 +500,7 @@ export default function Contratos({ contratos, navieras, consolidadores, tipoEqu
                   </div>
                   <div>
                     <label className="text-[10px] font-black text-blue-600 uppercase tracking-wider block mb-1.5 flex items-center gap-1"><Percent size={12}/> IVA Global %</label>
-                    <input type="number" required placeholder="16" value={data.ivaGlobal} onChange={e => setData('ivaGlobal', e.target.value)} className="w-full bg-blue-50/50 border border-blue-200 rounded-xl p-3.5 text-xs font-black text-blue-600 outline-none focus:border-blue-500" />
+                    <input type="number" required placeholder="16" value={data.ivaGlobal} onChange={e => setData('ivaGlobal', e.target.value)} onWheel={e => e.currentTarget.blur()} className="w-full bg-blue-50/50 border border-blue-200 rounded-xl p-3.5 text-xs font-black text-blue-600 outline-none focus:border-blue-500" />
                   </div>
                 </div>
               </div>

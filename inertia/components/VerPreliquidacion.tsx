@@ -78,6 +78,30 @@ export default function VerPreliquidacion({
   const tieneGastosBl = gastosBl && gastosBl.length > 0
   const tieneGastosEq = gastosEq && gastosEq.length > 0
 
+  const tasaIvaRef = Number(calculos.tasaIva || 0)
+  
+  // 1. Recalcular IVA de Gastos BL (OJO: aquí la variable es g.monto)
+  const totalBlIva = (gastosBl || []).reduce((acc: number, g: any) => {
+    const unitario = convert(Number(g.monto || 0)).puro 
+    const iva = Math.round((unitario * tasaIvaRef) * 100) / 100
+    return acc + iva
+  }, 0)
+
+  // 2. Recalcular IVA de Gastos Equipo (OJO: aquí la variable es g.montoTotal)
+  const totalEqIva = (gastosEq || []).reduce((acc: number, g: any) => {
+    const cantidad = Number(g.cantidad || 1)
+    const unitarioUsd = Number(g.montoTotal || 0) / cantidad
+    const unitarioLocal = convert(unitarioUsd).puro
+    const ivaLocal = Math.round((unitarioLocal * tasaIvaRef) * 100) / 100
+    const localIvaRow = Math.round((ivaLocal * cantidad) * 100) / 100
+    return acc + localIvaRow
+  }, 0)
+
+  // 3. Suma final exacta
+  const ivaRecalculado = Math.round((totalBlIva + totalEqIva) * 100) / 100
+  const subTotalLocal = convert(Number(calculos.subTotal || 0)).puro
+  const totalRecalculado = Math.round((subTotalLocal + ivaRecalculado) * 100) / 100
+
   return (
     <div className="max-w-7xl mx-auto space-y-10 animate-in fade-in zoom-in-95 duration-500 pb-20 text-slate-900 font-black">
      
@@ -258,6 +282,7 @@ export default function VerPreliquidacion({
       )}
 
       {/* 06. RESUMEN FINAL */}
+      {/* 06. RESUMEN FINAL */}
       <div className="flex justify-end pt-4 font-black">
           <div className="w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl border-2 border-slate-900 overflow-hidden text-slate-900">
               <div className={headerBlue.replace('justify-between', '')}>
@@ -268,11 +293,21 @@ export default function VerPreliquidacion({
                   <div className="flex justify-between border-b pb-2"><span>Base Imponible</span><span>{convert(calculos.baseImponible).texto}</span></div>
                   <div className="flex justify-between border-b pb-2"><span className="text-[11px]">Monto Exento (E)</span><span>{convert(calculos.montoExento).texto}</span></div>
                   <div className="flex justify-between border-b pb-2"><span>Sub-Total</span><span>{convert(calculos.subTotal).texto}</span></div>
-                  <div className="flex justify-between border-b pb-2 text-slate-900 tracking-tighter uppercase">IVA {labelIva}<span>{convert(calculos.iva).texto}</span></div>
-                  <div className="flex justify-between border-b pb-2"><span className="text-[11px]">Total Preliquidación</span><span>{convert(calculos.total).texto}</span></div>
+                  
+                  {/* AQUÍ IMPRIMIMOS EL IVA RECALCULADO */}
+                  <div className="flex justify-between border-b pb-2 text-slate-900 tracking-tighter uppercase">
+                    IVA {labelIva}
+                    <span>{moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} {ivaRecalculado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                  
+                  {/* AQUÍ IMPRIMIMOS EL TOTAL GENERAL RECALCULADO */}
+                  <div className="flex justify-between border-b pb-2"><span className="text-[11px]">Total Preliquidación</span>
+                    <span>{moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} {totalRecalculado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                  
                   <div className="bg-slate-50 p-6 rounded-3xl flex justify-between items-center mt-6 border shadow-inner">
                     <span className="text-[10px] uppercase tracking-widest text-slate-500">Total a Pagar</span>
-                    <span className="text-2xl text-[#1d63b8]">{convert(calculos.total).texto}</span>
+                    <span className="text-2xl text-[#1d63b8]">{moneda === 'Bolivar' ? 'Bs' : (moneda === 'Euro' ? '€' : '$')} {totalRecalculado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
               </div>
           </div>
